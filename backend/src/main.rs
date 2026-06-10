@@ -12,6 +12,7 @@ use tower_http::{
     cors::{AllowOrigin, Any, CorsLayer},
     trace::TraceLayer,
 };
+use wuziqi_backend::api::health::health;
 use wuziqi_backend::api::replay::Replay;
 use wuziqi_backend::api::replay::ReplayStore;
 use wuziqi_backend::api::replay::{delete_replay, get_replay, list_replays};
@@ -219,11 +220,6 @@ async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
             }
         }
     }
-}
-
-/// 健康检查
-async fn health() -> &'static str {
-    "OK"
 }
 
 fn save_replay(

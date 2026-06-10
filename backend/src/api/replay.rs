@@ -103,6 +103,14 @@ impl ReplayStore {
         self.replays.get(id)
     }
 
+    pub fn len(&self) -> usize {
+        self.replays.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.replays.is_empty()
+    }
+
     pub fn list(&self) -> Vec<ReplaySummary> {
         self.order
             .iter()

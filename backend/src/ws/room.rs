@@ -160,6 +160,14 @@ impl RoomManager {
         self.rooms.get_mut(id)
     }
 
+    pub fn len(&self) -> usize {
+        self.rooms.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.rooms.is_empty()
+    }
+
     pub fn remove_room(&mut self, id: &Uuid) {
         self.rooms.remove(id);
     }

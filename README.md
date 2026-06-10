@@ -185,6 +185,7 @@ npm run verify
 
 | 端点 | 方法 | 说明 |
 |------|------|------|
+| `/health` | GET | JSON 健康检查，返回版本、房间数、复盘数 |
 | `/api/puzzles` | GET | 获取所有习题 |
 | `/api/puzzles/<id>` | GET | 获取单个习题 |
 | `/api/progress` | GET/POST | 学习进度查询/保存 |
