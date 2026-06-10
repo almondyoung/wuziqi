@@ -17,8 +17,7 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "baseUrl": ".",
-    "types": ["vitest/globals"]
+    "baseUrl": "."
   },
   "include": [
     "src/**/*.ts",
