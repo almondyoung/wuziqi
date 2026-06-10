@@ -1,0 +1,13 @@
+{
+  "name": "wuziqi",
+  "version": "1.0.0",
+  "description": "五子棋 H5 游戏",
+  "type": "module",
+  "scripts": {
+    "test": "vitest --run wuziqi.test.js"
+  },
+  "devDependencies": {
+    "vitest": "^1.6.0",
+    "fast-check": "^3.19.0"
+  }
+}

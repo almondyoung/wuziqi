@@ -1,0 +1,2501 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>五子棋 / Gomoku</title>
+  <style>
+    /* ===== Reset & Base ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: #f5f0e8;
+      color: #333;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ===== Header ===== */
+    header {
+      width: 100%;
+      background: #3a2a1a;
+      color: #f5e6c8;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { font-size: 1.4rem; letter-spacing: 2px; }
+    #lang-toggle {
+      background: #6b4c2a;
+      color: #f5e6c8;
+      border: 1px solid #a07040;
+      border-radius: 4px;
+      padding: 4px 12px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    #lang-toggle:hover { background: #8b6040; }
+
+    /* ===== Mode Tabs ===== */
+    #mode-tabs {
+      display: flex;
+      gap: 0;
+      margin: 16px 0 0;
+    }
+    .mode-tab {
+      padding: 8px 28px;
+      background: #d4c4a0;
+      border: 1px solid #b09060;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: background 0.2s;
+    }
+    .mode-tab:first-child { border-radius: 6px 0 0 6px; }
+    .mode-tab:last-child  { border-radius: 0 6px 6px 0; }
+    .mode-tab.active { background: #3a2a1a; color: #f5e6c8; }
+    .mode-tab:hover:not(.active) { background: #c4b490; }
+
+    /* ===== Main Layout ===== */
+    #app {
+      display: flex;
+      gap: 24px;
+      padding: 20px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* ===== Canvas Board ===== */
+    #board-wrap {
+      position: relative;
+      background: #dcb468;
+      border-radius: 4px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+      padding: 4px;
+    }
+    #board {
+      display: block;
+      cursor: crosshair;
+    }
+    #board-fallback {
+      display: none;
+      padding: 20px;
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: 4px;
+      color: #856404;
+    }
+
+    /* ===== Control Panel ===== */
+    #control-panel {
+      width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel-section {
+      background: #fff8ee;
+      border: 1px solid #d4b880;
+      border-radius: 6px;
+      padding: 12px;
+    }
+    .panel-section h3 {
+      font-size: 0.85rem;
+      color: #6b4c2a;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Status display */
+    #status-display {
+      font-size: 1rem;
+      font-weight: bold;
+      text-align: center;
+      padding: 8px;
+      border-radius: 4px;
+      background: #f0e8d0;
+    }
+    #status-display.black-turn  { border-left: 4px solid #222; }
+    #status-display.white-turn  { border-left: 4px solid #ddd; }
+    #status-display.game-over   { border-left: 4px solid #c0392b; background: #fdecea; }
+    #ai-thinking {
+      display: none;
+      text-align: center;
+      color: #8b6040;
+      font-size: 0.85rem;
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    @keyframes hint-pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.15)} }
+
+    /* Radio groups */
+    .radio-group { display: flex; flex-direction: column; gap: 6px; }
+    .radio-group label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    /* Toggle switch */
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.9rem;
+    }
+    .toggle {
+      position: relative;
+      width: 40px;
+      height: 22px;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #ccc;
+      border-radius: 22px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      left: 3px; top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .toggle input:checked + .toggle-slider { background: #6b4c2a; }
+    .toggle input:checked + .toggle-slider::before { transform: translateX(18px); }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.2s, opacity 0.2s;
+    }
+    .btn-primary { background: #3a2a1a; color: #f5e6c8; }
+    .btn-primary:hover { background: #5a4030; }
+    .btn-secondary { background: #d4b880; color: #3a2a1a; }
+    .btn-secondary:hover { background: #c4a870; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Undo hint */
+    #undo-hint {
+      display: none;
+      font-size: 0.82rem;
+      color: #5a3a1a;
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: 4px;
+      padding: 8px;
+      line-height: 1.5;
+    }
+
+    /* ===== Learning Mode Panel ===== */
+    #learning-panel {
+      display: none;
+      width: 100%;
+      max-width: 860px;
+      background: #fff8ee;
+      border: 1px solid #d4b880;
+      border-radius: 8px;
+      padding: 20px;
+    }
+    #learning-panel h2 {
+      font-size: 1.2rem;
+      color: #3a2a1a;
+      margin-bottom: 16px;
+    }
+    .chapter-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .chapter-btn {
+      padding: 6px 14px;
+      border: 1px solid #d4b880;
+      border-radius: 4px;
+      background: #f0e8d0;
+      cursor: pointer;
+      font-size: 0.85rem;
+      position: relative;
+    }
+    .chapter-btn.done::after {
+      content: ' ✓';
+      color: #27ae60;
+    }
+    .chapter-btn.active { background: #3a2a1a; color: #f5e6c8; border-color: #3a2a1a; }
+    #chapter-content { line-height: 1.7; }
+    #chapter-content h3 { margin: 12px 0 6px; color: #3a2a1a; }
+    #chapter-content p  { margin-bottom: 8px; }
+    .pattern-demo {
+      display: inline-block;
+      margin: 8px 4px;
+      vertical-align: top;
+      text-align: center;
+    }
+    .pattern-demo canvas { display: block; }
+    .pattern-demo span { font-size: 0.8rem; color: #6b4c2a; }
+    #puzzle-area { margin-top: 16px; }
+    #puzzle-area h3 { margin-bottom: 8px; color: #3a2a1a; }
+    #puzzle-feedback {
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    #puzzle-feedback.correct { background: #d4edda; color: #155724; }
+    #puzzle-feedback.wrong   { background: #f8d7da; color: #721c24; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1 id="title-text">五子棋</h1>
+  <button id="lang-toggle">EN</button>
+</header>
+
+<div id="mode-tabs">
+  <button class="mode-tab active" id="tab-game" data-tab="game">对战模式</button>
+  <button class="mode-tab" id="tab-learn" data-tab="learn">学习模式</button>
+</div>
+
+<!-- ===== Game Mode ===== -->
+<div id="app">
+  <div id="board-wrap">
+    <canvas id="board" width="480" height="480"></canvas>
+    <div id="board-fallback">
+      您的浏览器不支持 Canvas，请升级到现代浏览器后再试。<br/>
+      Your browser does not support Canvas. Please upgrade to a modern browser.
+    </div>
+  </div>
+
+  <div id="control-panel">
+    <!-- Status -->
+    <div class="panel-section">
+      <div id="status-display" class="black-turn">黑方落子</div>
+      <div id="ai-thinking">AI 思考中…</div>
+    </div>
+
+    <!-- Game Mode -->
+    <div class="panel-section">
+      <h3 id="label-mode">游戏模式</h3>
+      <div class="radio-group">
+        <label>
+          <input type="radio" name="game-mode" value="pvp" checked />
+          <span id="label-pvp">双人对战</span>
+        </label>
+        <label>
+          <input type="radio" name="game-mode" value="pve" />
+          <span id="label-pve">人机对战</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- AI Difficulty -->
+    <div class="panel-section" id="difficulty-section">
+      <h3 id="label-difficulty">AI 难度</h3>
+      <div class="radio-group">
+        <label>
+          <input type="radio" name="difficulty" value="easy" />
+          <span id="label-easy">简单</span>
+        </label>
+        <label>
+          <input type="radio" name="difficulty" value="medium" checked />
+          <span id="label-medium">中等</span>
+        </label>
+        <label>
+          <input type="radio" name="difficulty" value="hard" />
+          <span id="label-hard">困难</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Undo Toggle -->
+    <div class="panel-section">
+      <div class="toggle-wrap">
+        <span id="label-undo-toggle">允许悔棋</span>
+        <label class="toggle">
+          <input type="checkbox" id="undo-toggle" checked />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Forbidden Toggle -->
+    <div class="panel-section">
+      <div class="toggle-wrap">
+        <span id="label-forbidden-toggle">禁手规则</span>
+        <label class="toggle">
+          <input type="checkbox" id="forbidden-toggle" checked />
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <div class="panel-section" style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn btn-secondary" id="undo-btn">悔棋</button>
+      <button class="btn btn-secondary" id="hint-btn">💡 提示</button>
+    </div>
+    <div class="panel-section">
+      <button class="btn btn-primary" id="reset-btn">重新开始</button>
+    </div>
+
+    <!-- Undo Hint -->
+    <div id="undo-hint"></div>
+
+    <!-- Forbidden Hint -->
+    <div id="forbidden-hint" style="display:none;font-size:0.82rem;color:#721c24;background:#f8d7da;border:1px solid #f5c6cb;border-radius:4px;padding:8px;line-height:1.5;"></div>
+
+    <!-- AI Reason -->
+    <div id="ai-reason" style="display:none;font-size:0.82rem;color:#1a3a5a;background:#e8f4fd;border:1px solid #90caf9;border-radius:4px;padding:8px;line-height:1.6;"></div>
+
+    <!-- Hint Reason -->
+    <div id="hint-reason" style="display:none;font-size:0.82rem;color:#1a4a1a;background:#e8fde8;border:1px solid #90c890;border-radius:4px;padding:8px;line-height:1.6;"></div>
+  </div>
+</div>
+
+<!-- ===== Learning Mode ===== -->
+<div id="learning-panel">
+  <h2 id="learning-title">学习模式</h2>
+  <div class="chapter-list" id="chapter-list"></div>
+  <div id="chapter-content"></div>
+  <div id="puzzle-area" style="display:none">
+    <h3 id="puzzle-title">互动练习</h3>
+    <canvas id="puzzle-board" width="360" height="360"></canvas>
+    <div id="puzzle-feedback"></div>
+    <button class="btn btn-secondary" id="puzzle-next-btn" style="margin-top:8px;width:auto;padding:6px 16px">下一题</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ============================================================
+// 常量定义
+// ============================================================
+
+const STONE = { EMPTY: 0, BLACK: 1, WHITE: 2 };
+
+const GAME_MODE = { PVP: 'pvp', PVE: 'pve' };
+
+const DIFFICULTY = { EASY: 'easy', MEDIUM: 'medium', HARD: 'hard' };
+
+const DEPTH_MAP = { easy: 2, medium: 3, hard: 4 };
+
+const LANG = { ZH: 'zh', EN: 'en' };
+
+const STORAGE_KEYS = {
+  LANG: 'wuziqi_lang',
+  PROGRESS_CHAPTERS: 'wuziqi_chapters',
+  PROGRESS_PUZZLES: 'wuziqi_puzzles',
+};
+
+// ============================================================
+// Board 模块（任务 2）
+// ============================================================
+const Board = {
+  SIZE: 15,
+
+  create() {
+    return Array.from({ length: 15 }, () => new Array(15).fill(0));
+  },
+
+  clone(board) {
+    return board.map(row => row.slice());
+  },
+
+  get(board, r, c) {
+    return board[r][c];
+  },
+
+  set(board, r, c, stone) {
+    const newBoard = Board.clone(board);
+    newBoard[r][c] = stone;
+    return newBoard;
+  },
+
+  isEmpty(board, r, c) {
+    return board[r][c] === 0;
+  },
+
+  isFull(board) {
+    return board.every(row => row.every(cell => cell !== 0));
+  },
+
+  isInBounds(r, c) {
+    return r >= 0 && r < 15 && c >= 0 && c < 15;
+  },
+};
+
+// ============================================================
+// RuleEngine 模块（任务 3）
+// ============================================================
+const RuleEngine = {
+  // 统计从 (r,c) 出发，沿 (dr,dc) 方向连续同色棋子数（不含起点本身）
+  countDirection(board, r, c, stone, dr, dc) {
+    let count = 0;
+    let nr = r + dr;
+    let nc = c + dc;
+    while (Board.isInBounds(nr, nc) && Board.get(board, nr, nc) === stone) {
+      count++;
+      nr += dr;
+      nc += dc;
+    }
+    return count;
+  },
+
+  // 检查 (r,c) 落子后是否形成五连（横/纵/左斜/右斜四方向）
+  checkWin(board, r, c, stone) {
+    const directions = [
+      [0, 1],   // 横
+      [1, 0],   // 纵
+      [1, -1],  // 左斜
+      [1, 1],   // 右斜
+    ];
+    for (const [dr, dc] of directions) {
+      const count =
+        RuleEngine.countDirection(board, r, c, stone, dr, dc) +
+        RuleEngine.countDirection(board, r, c, stone, -dr, -dc) +
+        1; // 加上起点本身
+      if (count >= 5) return true;
+    }
+    return false;
+  },
+
+  // 检查棋盘是否已满（平局条件）
+  checkDraw(board) {
+    return Board.isFull(board);
+  },
+
+  // 禁手检测（仅对黑方）：三三/四四/长连
+  // 返回禁手类型字符串或 null
+  checkForbidden(board, r, c) {
+    // 只对黑方检查禁手
+    if (Board.get(board, r, c) !== STONE.BLACK) return null;
+
+    const directions = [[0,1],[1,0],[1,1],[1,-1]];
+
+    // 长连禁手：黑方形成6子或以上连线
+    for (const [dr, dc] of directions) {
+      const count =
+        RuleEngine.countDirection(board, r, c, STONE.BLACK, dr, dc) +
+        RuleEngine.countDirection(board, r, c, STONE.BLACK, -dr, -dc) + 1;
+      if (count >= 6) return 'overline';
+    }
+
+    // 统计活三和四的数量
+    let openThreeCount = 0;
+    let fourCount = 0; // 冲四 + 活四
+
+    for (const [dr, dc] of directions) {
+      const pt = PatternLib.identify(board, r, c, STONE.BLACK, dr, dc);
+      if (pt === PatternLib.PATTERNS.OPEN_THREE) openThreeCount++;
+      if (pt === PatternLib.PATTERNS.OPEN_FOUR || pt === PatternLib.PATTERNS.FOUR) fourCount++;
+      // 五连不算禁手（已经赢了）
+    }
+
+    if (fourCount >= 2) return 'double_four';
+    if (openThreeCount >= 2) return 'double_three';
+
+    return null;
+  },
+};
+
+// ============================================================
+// PatternLib 模块（任务 4）
+// ============================================================
+
+const SCORE_TABLE = {
+  five:         100000,
+  open_four:     10000,
+  four:           1000,
+  open_three:      500,
+  three:           100,
+  double_four:   50000,
+  double_three:   5000,
+  two:              10,
+  jump_four:       800,   // 跳冲四（X_XXX_ 或 _XXX_X）
+  jump_three:      300,   // 跳活三（X_XX_ 或 _XX_X）
+};
+
+const PatternLib = {
+  PATTERNS: {
+    FIVE:         'five',
+    OPEN_FOUR:    'open_four',
+    FOUR:         'four',
+    OPEN_THREE:   'open_three',
+    THREE:        'three',
+    DOUBLE_THREE: 'double_three',
+    DOUBLE_FOUR:  'double_four',
+    TWO:          'two',
+    JUMP_FOUR:    'jump_four',
+    JUMP_THREE:   'jump_three',
+  },
+
+  // 识别从 (r,c) 出发沿 (dr,dc) 方向的棋型（含跳棋型）
+  identify(board, r, c, stone, dr, dc) {
+    // 统计正方向连续同色子数（不含起点）
+    let fwd = 0;
+    let nr = r + dr, nc = c + dc;
+    while (Board.isInBounds(nr, nc) && Board.get(board, nr, nc) === stone) {
+      fwd++;
+      nr += dr;
+      nc += dc;
+    }
+    const fwdOpen = Board.isInBounds(nr, nc) && Board.get(board, nr, nc) === STONE.EMPTY;
+    // 正方向跳一格后是否还有同色子
+    const fwdJumpR = nr + dr, fwdJumpC = nc + dc;
+    const fwdJump = fwdOpen && Board.isInBounds(fwdJumpR, fwdJumpC) && Board.get(board, fwdJumpR, fwdJumpC) === stone;
+
+    // 统计反方向连续同色子数（不含起点）
+    let bwd = 0;
+    let pr = r - dr, pc = c - dc;
+    while (Board.isInBounds(pr, pc) && Board.get(board, pr, pc) === stone) {
+      bwd++;
+      pr -= dr;
+      pc -= dc;
+    }
+    const bwdOpen = Board.isInBounds(pr, pc) && Board.get(board, pr, pc) === STONE.EMPTY;
+    const bwdJumpR = pr - dr, bwdJumpC = pc - dc;
+    const bwdJump = bwdOpen && Board.isInBounds(bwdJumpR, bwdJumpC) && Board.get(board, bwdJumpR, bwdJumpC) === stone;
+
+    const total = fwd + bwd + 1;
+    const openEnds = (fwdOpen ? 1 : 0) + (bwdOpen ? 1 : 0);
+
+    if (total >= 5) return PatternLib.PATTERNS.FIVE;
+
+    if (total === 4) {
+      if (openEnds === 2) return PatternLib.PATTERNS.OPEN_FOUR;
+      if (openEnds === 1) return PatternLib.PATTERNS.FOUR;
+      return null;
+    }
+
+    if (total === 3) {
+      // 跳冲四：3连 + 一端空 + 跳一格有同色子 → 实际4子（跳）
+      if (fwdJump || bwdJump) return PatternLib.PATTERNS.JUMP_FOUR;
+      if (openEnds === 2) return PatternLib.PATTERNS.OPEN_THREE;
+      if (openEnds === 1) return PatternLib.PATTERNS.THREE;
+      return null;
+    }
+
+    if (total === 2) {
+      // 跳活三：2连 + 一端空 + 跳一格有同色子
+      if (fwdJump || bwdJump) return PatternLib.PATTERNS.JUMP_THREE;
+      if (openEnds === 2) return PatternLib.PATTERNS.TWO;
+      return null;
+    }
+
+    return null;
+  },
+
+  // 根据棋型返回分值
+  score(patternType) {
+    return SCORE_TABLE[patternType] ?? 0;
+  },
+
+  // 计算棋盘上某方棋子的总评估分
+  evaluateBoard(board, stone) {
+    const directions = [[0,1],[1,0],[1,1],[1,-1]];
+    let total = 0;
+    for (let r = 0; r < Board.SIZE; r++) {
+      for (let c = 0; c < Board.SIZE; c++) {
+        if (Board.get(board, r, c) === stone) {
+          for (const [dr, dc] of directions) {
+            const pt = PatternLib.identify(board, r, c, stone, dr, dc);
+            if (pt) total += PatternLib.score(pt);
+          }
+        }
+      }
+    }
+    return total;
+  },
+
+  // 快速评估单个落子点的启发式分数（用于移动排序）
+  scoreMove(board, r, c, stone) {
+    const opp = stone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+    const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+    let s = 0;
+    const b = Board.set(board, r, c, stone);
+    for (const [dr, dc] of dirs) {
+      const pt = PatternLib.identify(b, r, c, stone, dr, dc);
+      if (pt) s += PatternLib.score(pt) * 2;
+    }
+    const bo = Board.set(board, r, c, opp);
+    for (const [dr, dc] of dirs) {
+      const pt = PatternLib.identify(bo, r, c, opp, dr, dc);
+      if (pt) s += PatternLib.score(pt);
+    }
+    return s;
+  },
+};
+
+// ============================================================
+// AIEngine 模块（任务 5）
+// 优化：移动排序 + 置换表 + VCF必胜搜索 + 跳棋型评估
+// ============================================================
+const AIEngine = {
+  // 置换表（Transposition Table）：缓存已计算局面
+  _ttable: new Map(),
+  _ttableMaxSize: 200000,
+
+  // 清空置换表（每次 getBestMoveSync 调用前清空）
+  _clearTT() {
+    AIEngine._ttable.clear();
+  },
+
+  // 生成棋盘哈希键（Zobrist-lite：用棋子位置字符串）
+  _boardKey(board) {
+    let key = '';
+    for (let r = 0; r < Board.SIZE; r++) {
+      for (let c = 0; c < Board.SIZE; c++) {
+        const v = board[r][c];
+        if (v !== 0) key += r * 15 + c + ':' + v + ',';
+      }
+    }
+    return key;
+  },
+
+  // 生成候选落子点：已有棋子周围 2 格范围内的空格（去重）
+  // 若棋盘为空，返回中心点 {r:7, c:7}
+  _getCandidates(board) {
+    const candidates = new Set();
+    let hasStone = false;
+
+    for (let r = 0; r < Board.SIZE; r++) {
+      for (let c = 0; c < Board.SIZE; c++) {
+        if (Board.get(board, r, c) !== STONE.EMPTY) {
+          hasStone = true;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              if (dr === 0 && dc === 0) continue;
+              const nr = r + dr;
+              const nc = c + dc;
+              if (Board.isInBounds(nr, nc) && Board.isEmpty(board, nr, nc)) {
+                candidates.add(nr * Board.SIZE + nc);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (!hasStone) return [{ r: 7, c: 7 }];
+
+    return Array.from(candidates).map(key => ({
+      r: Math.floor(key / Board.SIZE),
+      c: key % Board.SIZE,
+    }));
+  },
+
+  // 移动排序：按启发式分数降序排列候选点
+  _sortCandidates(board, candidates, stone) {
+    const scored = candidates.map(({ r, c }) => ({
+      r, c,
+      score: PatternLib.scoreMove(board, r, c, stone),
+    }));
+    scored.sort((a, b) => b.score - a.score);
+    return scored;
+  },
+
+  // 棋盘评估函数：AI方得分 - 对手方得分（防守权重略高于进攻）
+  _evaluate(board, aiStone) {
+    const opponentStone = aiStone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+    return PatternLib.evaluateBoard(board, aiStone) - PatternLib.evaluateBoard(board, opponentStone) * 1.1;
+  },
+
+  // VCF（Victory by Continuous Fours）必胜搜索
+  // 搜索是否存在连续冲四/活四序列直接获胜
+  // maxDepth: 最大搜索层数（每层=一次冲四+对手防守）
+  _vcfSearch(board, stone, maxDepth) {
+    if (maxDepth <= 0) return null;
+    const opp = stone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+    const candidates = AIEngine._getCandidates(board);
+    const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+
+    for (const { r, c } of candidates) {
+      const nb = Board.set(board, r, c, stone);
+      // 直接五连
+      if (RuleEngine.checkWin(nb, r, c, stone)) return { r, c };
+
+      // 检查是否形成冲四或活四
+      let isFour = false;
+      for (const [dr, dc] of dirs) {
+        const pt = PatternLib.identify(nb, r, c, stone, dr, dc);
+        if (pt === PatternLib.PATTERNS.OPEN_FOUR || pt === PatternLib.PATTERNS.FOUR ||
+            pt === PatternLib.PATTERNS.JUMP_FOUR) {
+          isFour = true;
+          break;
+        }
+      }
+      if (!isFour) continue;
+
+      // 对手必须防守（找所有能阻止五连的位置）
+      const defMoves = AIEngine._getDefenseMoves(nb, stone);
+      if (defMoves.length === 0) return { r, c }; // 对手无法防守
+
+      // 对手每个防守位置都递归检查
+      let allWin = true;
+      for (const def of defMoves) {
+        const nb2 = Board.set(nb, def.r, def.c, opp);
+        const cont = AIEngine._vcfSearch(nb2, stone, maxDepth - 1);
+        if (!cont) { allWin = false; break; }
+      }
+      if (allWin) return { r, c };
+    }
+    return null;
+  },
+
+  // 获取对手必须防守的位置（阻止 stone 方五连）
+  _getDefenseMoves(board, stone) {
+    const opp = stone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+    const candidates = AIEngine._getCandidates(board);
+    const defMoves = [];
+    for (const { r, c } of candidates) {
+      const nb = Board.set(board, r, c, stone);
+      if (RuleEngine.checkWin(nb, r, c, stone)) {
+        defMoves.push({ r, c });
+      }
+    }
+    return defMoves;
+  },
+
+  // Minimax + Alpha-Beta 剪枝 + 置换表
+  _minimax(board, depth, alpha, beta, isMaximizing, aiStone) {
+    const opponentStone = aiStone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+    const currentStone = isMaximizing ? aiStone : opponentStone;
+
+    // 置换表查询
+    const ttKey = AIEngine._boardKey(board) + ':' + depth + ':' + (isMaximizing ? 1 : 0);
+    const cached = AIEngine._ttable.get(ttKey);
+    if (cached !== undefined) return cached;
+
+    if (depth === 0) {
+      const val = AIEngine._evaluate(board, aiStone);
+      if (AIEngine._ttable.size < AIEngine._ttableMaxSize) AIEngine._ttable.set(ttKey, val);
+      return val;
+    }
+
+    const candidates = AIEngine._getCandidates(board);
+    if (candidates.length === 0) {
+      const val = AIEngine._evaluate(board, aiStone);
+      if (AIEngine._ttable.size < AIEngine._ttableMaxSize) AIEngine._ttable.set(ttKey, val);
+      return val;
+    }
+
+    // 移动排序
+    const sorted = AIEngine._sortCandidates(board, candidates, currentStone);
+
+    let result;
+    if (isMaximizing) {
+      let maxVal = -Infinity;
+      for (const { r, c } of sorted) {
+        const newBoard = Board.set(board, r, c, currentStone);
+        if (RuleEngine.checkWin(newBoard, r, c, currentStone)) {
+          result = SCORE_TABLE.five + depth * 10; // 越快赢分越高
+          if (AIEngine._ttable.size < AIEngine._ttableMaxSize) AIEngine._ttable.set(ttKey, result);
+          return result;
+        }
+        const val = AIEngine._minimax(newBoard, depth - 1, alpha, beta, false, aiStone);
+        maxVal = Math.max(maxVal, val);
+        alpha = Math.max(alpha, val);
+        if (beta <= alpha) break;
+      }
+      result = maxVal;
+    } else {
+      let minVal = Infinity;
+      for (const { r, c } of sorted) {
+        const newBoard = Board.set(board, r, c, currentStone);
+        if (RuleEngine.checkWin(newBoard, r, c, currentStone)) {
+          result = -(SCORE_TABLE.five + depth * 10);
+          if (AIEngine._ttable.size < AIEngine._ttableMaxSize) AIEngine._ttable.set(ttKey, result);
+          return result;
+        }
+        const val = AIEngine._minimax(newBoard, depth - 1, alpha, beta, true, aiStone);
+        minVal = Math.min(minVal, val);
+        beta = Math.min(beta, val);
+        if (beta <= alpha) break;
+      }
+      result = minVal;
+    }
+
+    if (AIEngine._ttable.size < AIEngine._ttableMaxSize) AIEngine._ttable.set(ttKey, result);
+    return result;
+  },
+
+  // 获取最佳落子位置（同步，用于测试）
+  getBestMoveSync(board, aiStone, difficulty) {
+    const depth = DEPTH_MAP[difficulty] ?? DEPTH_MAP.medium;
+    const candidates = AIEngine._getCandidates(board);
+    const opponentStone = aiStone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+
+    if (candidates.length === 0) return null;
+
+    AIEngine._clearTT();
+
+    // 1. 优先：AI 立即获胜
+    for (const { r, c } of candidates) {
+      const newBoard = Board.set(board, r, c, aiStone);
+      if (RuleEngine.checkWin(newBoard, r, c, aiStone)) {
+        return { r, c };
+      }
+    }
+
+    // 2. 紧急：阻止对手立即获胜
+    for (const { r, c } of candidates) {
+      const newBoard = Board.set(board, r, c, opponentStone);
+      if (RuleEngine.checkWin(newBoard, r, c, opponentStone)) {
+        return { r, c };
+      }
+    }
+
+    // 3. VCF 必胜搜索（困难模式搜4层，中等搜2层）
+    if (difficulty === DIFFICULTY.HARD || difficulty === DIFFICULTY.MEDIUM) {
+      const vcfDepth = difficulty === DIFFICULTY.HARD ? 4 : 2;
+      const vcfMove = AIEngine._vcfSearch(board, aiStone, vcfDepth);
+      if (vcfMove) return vcfMove;
+    }
+
+    // 4. Minimax 搜索（带移动排序 + 置换表）
+    let bestMove = null;
+    let bestVal = -Infinity;
+    const sorted = AIEngine._sortCandidates(board, candidates, aiStone);
+
+    for (const { r, c } of sorted) {
+      const newBoard = Board.set(board, r, c, aiStone);
+      const val = AIEngine._minimax(newBoard, depth - 1, -Infinity, Infinity, false, aiStone);
+      if (val > bestVal) {
+        bestVal = val;
+        bestMove = { r, c };
+      }
+    }
+
+    return bestMove;
+  },
+
+  // 获取最佳落子位置（异步，用于游戏，通过 callback 返回结果）
+  getBestMove(board, aiStone, difficulty, callback) {
+    let done = false;
+
+    const timeoutId = setTimeout(() => {
+      if (!done) {
+        done = true;
+        const candidates = AIEngine._getCandidates(board);
+        const fallback = candidates.length > 0
+          ? candidates[Math.floor(Math.random() * candidates.length)]
+          : null;
+        callback(fallback);
+      }
+    }, 3000);
+
+    setTimeout(() => {
+      if (!done) {
+        done = true;
+        clearTimeout(timeoutId);
+        const move = AIEngine.getBestMoveSync(board, aiStone, difficulty);
+        callback(move);
+      }
+    }, 0);
+  },
+
+  // 生成悔棋提示文本
+  getUndoHint(board, undoneMove, lang) {
+    if (!undoneMove) {
+      return lang === 'en'
+        ? 'Consider your next move carefully.'
+        : '请仔细考虑下一步落子。';
+    }
+
+    const { r, c, stone } = undoneMove;
+    const opponentStone = stone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+    const directions = [[0,1],[1,0],[1,1],[1,-1]];
+
+    let maxThreat = null;
+    let maxScore = 0;
+
+    const testBoard = Board.set(board, r, c, opponentStone);
+    for (const [dr, dc] of directions) {
+      const pt = PatternLib.identify(testBoard, r, c, opponentStone, dr, dc);
+      if (pt) {
+        const s = PatternLib.score(pt);
+        if (s > maxScore) { maxScore = s; maxThreat = pt; }
+      }
+    }
+
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr, nc = c + dc;
+        if (!Board.isInBounds(nr, nc) || !Board.isEmpty(board, nr, nc)) continue;
+        const testBoard2 = Board.set(board, nr, nc, opponentStone);
+        for (const [ddr, ddc] of directions) {
+          const pt = PatternLib.identify(testBoard2, nr, nc, opponentStone, ddr, ddc);
+          if (pt) {
+            const s = PatternLib.score(pt);
+            if (s > maxScore) { maxScore = s; maxThreat = pt; }
+          }
+        }
+      }
+    }
+
+    if (lang === 'en') {
+      if (!maxThreat || maxScore < PatternLib.score(PatternLib.PATTERNS.THREE)) {
+        return 'This move left the position open. Consider building a stronger threat or blocking the opponent.';
+      }
+      const threatNames = {
+        five: 'five in a row', open_four: 'open four', four: 'four',
+        open_three: 'open three', three: 'three',
+        double_four: 'double four', double_three: 'double three', two: 'two',
+        jump_four: 'jump four', jump_three: 'jump three',
+      };
+      return `After this move, the opponent can form a ${threatNames[maxThreat] || maxThreat} threat nearby. Consider defending first.`;
+    } else {
+      if (!maxThreat || maxScore < PatternLib.score(PatternLib.PATTERNS.THREE)) {
+        return '此步落子后局面较为开放，建议构建更强的进攻威胁或及时封堵对手。';
+      }
+      const threatNames = {
+        five: '五连', open_four: '活四', four: '冲四',
+        open_three: '活三', three: '眠三',
+        double_four: '双四', double_three: '双三', two: '活二',
+        jump_four: '跳冲四', jump_three: '跳活三',
+      };
+      return `此步落子后，对手可在附近形成${threatNames[maxThreat] || maxThreat}威胁，建议优先防守。`;
+    }
+  },
+
+  // 生成 AI 落子思路说明（中文）
+  getAiReason(boardAfterMove, move, aiStone) {
+    const { r, c } = move;
+    const opponentStone = aiStone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+    const directions = [[0,1],[1,0],[1,1],[1,-1]];
+
+    if (RuleEngine.checkWin(boardAfterMove, r, c, aiStone)) {
+      return '🏆 AI 发现必胜手，直接落子获胜！';
+    }
+
+    const testOpp = Board.set(boardAfterMove, r, c, opponentStone);
+    if (RuleEngine.checkWin(testOpp, r, c, opponentStone)) {
+      return '🛡️ 你已形成四连，AI 紧急封堵，阻止你获胜。';
+    }
+
+    let bestPattern = null;
+    let bestScore = 0;
+    for (const [dr, dc] of directions) {
+      const pt = PatternLib.identify(boardAfterMove, r, c, aiStone, dr, dc);
+      if (pt) {
+        const s = PatternLib.score(pt);
+        if (s > bestScore) { bestScore = s; bestPattern = pt; }
+      }
+    }
+
+    let oppBestPattern = null;
+    let oppBestScore = 0;
+    const boardBefore = Board.set(boardAfterMove, r, c, STONE.EMPTY);
+    for (let nr = 0; nr < Board.SIZE; nr++) {
+      for (let nc = 0; nc < Board.SIZE; nc++) {
+        if (Board.get(boardBefore, nr, nc) === opponentStone) {
+          for (const [dr, dc] of directions) {
+            const pt = PatternLib.identify(boardBefore, nr, nc, opponentStone, dr, dc);
+            if (pt) {
+              const s = PatternLib.score(pt);
+              if (s > oppBestScore) { oppBestScore = s; oppBestPattern = pt; }
+            }
+          }
+        }
+      }
+    }
+
+    const patternNames = {
+      five: '五连', open_four: '活四', four: '冲四',
+      open_three: '活三', three: '眠三',
+      double_four: '双四', double_three: '双三', two: '活二',
+      jump_four: '跳冲四', jump_three: '跳活三',
+    };
+
+    if (oppBestScore >= PatternLib.score('open_three') && oppBestScore > bestScore * 0.8) {
+      const name = patternNames[oppBestPattern] || oppBestPattern;
+      return `🛡️ 你有${name}威胁，AI 选择防守，同时保持自身进攻节奏。`;
+    }
+
+    if (bestPattern === 'open_four' || bestPattern === 'double_four') {
+      return `⚔️ AI 形成${patternNames[bestPattern]}！你必须立即防守，否则下一步 AI 获胜。`;
+    }
+    if (bestPattern === 'jump_four') {
+      return `⚔️ AI 构建跳冲四！隐蔽的四连威胁，需要立即防守。`;
+    }
+    if (bestPattern === 'double_three') {
+      return `⚔️ AI 构建双三！两个方向同时威胁，你只能堵住一个。`;
+    }
+    if (bestPattern === 'four') {
+      return `⚔️ AI 形成冲四，迫使你防守，同时为下一步活四做准备。`;
+    }
+    if (bestPattern === 'jump_three') {
+      return `📈 AI 构建跳活三，灵活的三连威胁，逐步扩大优势。`;
+    }
+    if (bestPattern === 'open_three') {
+      return `📈 AI 构建活三，下一步可发展为活四，逐步扩大优势。`;
+    }
+
+    const distToCenter = Math.abs(r - 7) + Math.abs(c - 7);
+    if (distToCenter <= 3) {
+      return `🎯 AI 占据中心要点，控制更多方向，为后续进攻布局。`;
+    }
+
+    return `🤔 AI 综合评估局面，选择当前最优位置，平衡进攻与防守。`;
+  },
+};
+
+// ============================================================
+// UndoManager 模块（任务 7）
+// 不可变快照栈，每次操作返回新状态
+// ============================================================
+const UndoManager = {
+  // 创建空栈
+  create() {
+    return { stack: [] };
+  },
+
+  // 压入快照，返回新 UndoManager 状态
+  push(um, snapshot) {
+    return { stack: [...um.stack, snapshot] };
+  },
+
+  // 弹出栈顶，返回 { manager, snapshot } 或 null（栈空时）
+  pop(um) {
+    if (um.stack.length === 0) return null;
+    const stack = um.stack.slice(0, -1);
+    const snapshot = um.stack[um.stack.length - 1];
+    return { manager: { stack }, snapshot };
+  },
+
+  // 查看栈顶（不弹出），栈空返回 null
+  peek(um) {
+    if (um.stack.length === 0) return null;
+    return um.stack[um.stack.length - 1];
+  },
+
+  isEmpty(um) {
+    return um.stack.length === 0;
+  },
+
+  clear(um) {
+    return { stack: [] };
+  },
+
+  size(um) {
+    return um.stack.length;
+  },
+};
+
+// ============================================================
+// I18n 模块（任务 8）
+// ============================================================
+const I18n = (() => {
+  const _dict = {
+    zh: {
+      title:           '五子棋',
+      tab_game:        '对战模式',
+      tab_learn:       '学习模式',
+      label_mode:      '游戏模式',
+      label_pvp:       '双人对战',
+      label_pve:       '人机对战',
+      label_difficulty:'AI 难度',
+      label_easy:      '简单',
+      label_medium:    '中等',
+      label_hard:      '困难',
+      label_undo_toggle:'允许悔棋',
+      btn_undo:        '悔棋',
+      btn_reset:       '重新开始',
+      btn_hint:        '💡 提示',
+      ai_thinking:     'AI 思考中…',
+      status_black:    '黑方落子',
+      status_white:    '白方落子',
+      status_black_win:'黑方获胜！',
+      status_white_win:'白方获胜！',
+      status_draw:     '平局！',
+      learning_title:  '学习模式',
+      puzzle_title:    '互动练习',
+      puzzle_correct:  '正确！',
+      puzzle_wrong:    '再想想，试试其他位置。',
+      puzzle_next:     '下一题',
+      lang_btn:        'EN',
+      canvas_fallback: '您的浏览器不支持 Canvas，请升级到现代浏览器后再试。',
+      ch_basic:        '基础规则',
+      ch_patterns:     '常见棋型',
+      ch_attack:       '进攻技巧',
+      ch_defense:      '防守技巧',
+      ch_forbidden:    '禁手规则',
+      ch_winning:      '先手必胜',
+      ch_ai_battle:    '挑战最强AI',
+      ai_reason_title: 'AI 思路',
+      ch_practice:     '互动练习',
+    },
+    en: {
+      title:           'Gomoku',
+      tab_game:        'Play',
+      tab_learn:       'Learn',
+      label_mode:      'Game Mode',
+      label_pvp:       'Two Players',
+      label_pve:       'vs AI',
+      label_difficulty:'AI Difficulty',
+      label_easy:      'Easy',
+      label_medium:    'Medium',
+      label_hard:      'Hard',
+      label_undo_toggle:'Allow Undo',
+      btn_undo:        'Undo',
+      btn_reset:       'Restart',
+      btn_hint:        '💡 Hint',
+      ai_thinking:     'AI thinking…',
+      status_black:    'Black to move',
+      status_white:    'White to move',
+      status_black_win:'Black wins!',
+      status_white_win:'White wins!',
+      status_draw:     'Draw!',
+      learning_title:  'Learning Mode',
+      puzzle_title:    'Practice',
+      puzzle_correct:  'Correct!',
+      puzzle_wrong:    'Not quite, try another spot.',
+      puzzle_next:     'Next',
+      lang_btn:        '中文',
+      canvas_fallback: 'Your browser does not support Canvas. Please upgrade to a modern browser.',
+      ch_basic:        'Basic Rules',
+      ch_patterns:     'Patterns',
+      ch_attack:       'Attack',
+      ch_defense:      'Defense',
+      ch_forbidden:    'Forbidden Moves',
+      ch_winning:      'First-Move Wins',
+      ch_ai_battle:    'Challenge Max AI',
+      ai_reason_title: 'AI Reasoning',
+      ch_practice:     'Practice',
+    },
+  };
+
+  let _lang = LANG.ZH;
+
+  return {
+    setLang(lang) {
+      if (_dict[lang]) _lang = lang;
+    },
+    getLang() { return _lang; },
+    t(key) {
+      return (_dict[_lang] && _dict[_lang][key]) ?? key;
+    },
+    keys() {
+      return Object.keys(_dict[LANG.ZH]);
+    },
+  };
+})();
+
+// ============================================================
+// ProgressTracker 模块（任务 9）
+// 优先 localStorage，不可用时降级内存存储
+// ============================================================
+const ProgressTracker = (() => {
+  let _chapters = {};
+  let _puzzles  = {};
+  let _useStorage = false;
+
+  function _tryStorage() {
+    try {
+      localStorage.setItem('__test__', '1');
+      localStorage.removeItem('__test__');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function _load() {
+    _useStorage = _tryStorage();
+    if (_useStorage) {
+      try {
+        _chapters = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROGRESS_CHAPTERS) || 'null') || Object.create(null);
+        _puzzles  = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROGRESS_PUZZLES)  || 'null') || Object.create(null);
+      } catch (e) {
+        _chapters = Object.create(null);
+        _puzzles  = Object.create(null);
+      }
+    }
+  }
+
+  function _save() {
+    if (_useStorage) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.PROGRESS_CHAPTERS, JSON.stringify(_chapters));
+        localStorage.setItem(STORAGE_KEYS.PROGRESS_PUZZLES,  JSON.stringify(_puzzles));
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  _load();
+
+  return {
+    markChapterDone(chapterId) {
+      _chapters[chapterId] = true;
+      _save();
+    },
+    markPuzzleDone(puzzleId) {
+      _puzzles[puzzleId] = true;
+      _save();
+    },
+    isChapterDone(chapterId) {
+      return _chapters[chapterId] === true;
+    },
+    isPuzzleDone(puzzleId) {
+      return _puzzles[puzzleId] === true;
+    },
+    getProgress() {
+      return {
+        chapters: { ..._chapters },
+        puzzles:  { ..._puzzles },
+      };
+    },
+    reset() {
+      _chapters = Object.create(null);
+      _puzzles  = Object.create(null);
+      _save();
+    },
+  };
+})();
+
+// ============================================================
+// Game 协调器（任务 10）
+// 状态机：idle → playing → ai_thinking → game_over
+// ============================================================
+const Game = (() => {
+  // 内部状态
+  let _board        = Board.create();
+  let _currentStone = STONE.BLACK;
+  let _mode         = GAME_MODE.PVP;
+  let _difficulty   = DIFFICULTY.MEDIUM;
+  let _undoEnabled  = true;
+  let _undoManager  = UndoManager.create();
+  let _state        = 'idle';   // idle | playing | ai_thinking | game_over
+  let _winner       = null;     // STONE.BLACK | STONE.WHITE | 'draw' | null
+  let _lastMove     = null;     // {r, c}
+  let _winLine      = null;     // [{r,c}, ...] 五连坐标
+  let _lang         = LANG.ZH;
+  let _lastAiReason = '';
+  let _onUpdate     = null;     // 状态变更回调
+  let _forbiddenEnabled = true;  // 是否启用禁手规则
+  let _lastForbiddenMsg = '';    // 最近一次禁手提示
+  let _hintMove     = null;     // 当前提示落点 {r, c}
+  let _hintReason   = '';       // 提示解释文字
+
+  // 计算五连坐标（用于高亮）
+  function _getWinLine(board, r, c, stone) {
+    const directions = [[0,1],[1,0],[1,-1],[1,1]];
+    for (const [dr, dc] of directions) {
+      const line = [{ r, c }];
+      for (let i = 1; i < 5; i++) {
+        const nr = r + dr * i, nc = c + dc * i;
+        if (Board.isInBounds(nr, nc) && Board.get(board, nr, nc) === stone) line.push({ r: nr, c: nc });
+        else break;
+      }
+      for (let i = 1; i < 5; i++) {
+        const nr = r - dr * i, nc = c - dc * i;
+        if (Board.isInBounds(nr, nc) && Board.get(board, nr, nc) === stone) line.push({ r: nr, c: nc });
+        else break;
+      }
+      if (line.length >= 5) return line;
+    }
+    return null;
+  }
+
+  function _notify() {
+    if (_onUpdate) _onUpdate(Game.getState());
+  }
+
+  function _aiMove() {
+    _state = 'ai_thinking';
+    _notify();
+    AIEngine.getBestMove(_board, _currentStone, _difficulty, (move) => {
+      if (_state !== 'ai_thinking') return; // 游戏已被重置
+      if (!move) {
+        _state = 'game_over';
+        _winner = 'draw';
+        _notify();
+        return;
+      }
+      // 保存快照（AI 落子前的状态）
+      if (_undoEnabled) {
+        _undoManager = UndoManager.push(_undoManager, {
+          board: _board,
+          currentStone: _currentStone,
+          lastMove: _lastMove,
+        });
+      }
+      _board = Board.set(_board, move.r, move.c, _currentStone);
+      _lastMove = move;
+
+      if (RuleEngine.checkWin(_board, move.r, move.c, _currentStone)) {
+        _winner = _currentStone;
+        _winLine = _getWinLine(_board, move.r, move.c, _currentStone);
+        _state = 'game_over';
+        _lastAiReason = '🏆 AI 发现必胜手，直接落子获胜！';
+      } else if (RuleEngine.checkDraw(_board)) {
+        _winner = 'draw';
+        _state = 'game_over';
+        _lastAiReason = '';
+      } else {
+        _currentStone = _currentStone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+        _state = 'playing';
+        _lastAiReason = AIEngine.getAiReason(_board, move, _currentStone === STONE.BLACK ? STONE.WHITE : STONE.BLACK);
+      }
+      _notify();
+    });
+  }
+
+  return {
+    init(opts = {}) {
+      _mode        = opts.mode       ?? GAME_MODE.PVP;
+      _difficulty  = opts.difficulty ?? DIFFICULTY.MEDIUM;
+      _undoEnabled = opts.undoEnabled ?? true;
+      _lang        = opts.lang       ?? LANG.ZH;
+      _onUpdate    = opts.onUpdate   ?? null;
+      I18n.setLang(_lang);
+      Game.reset();
+    },
+
+    reset() {
+      _board        = Board.create();
+      _currentStone = STONE.BLACK;
+      _undoManager  = UndoManager.create();
+      _state        = 'playing';
+      _winner       = null;
+      _lastMove     = null;
+      _winLine      = null;
+      _lastForbiddenMsg = '';
+      _hintMove     = null;
+      _hintReason   = '';
+      _notify();
+    },
+
+    handleClick(r, c) {
+      if (_state !== 'playing') return false;
+      if (!Board.isInBounds(r, c)) return false;
+      if (!Board.isEmpty(_board, r, c)) return false;
+
+      // 禁手检测（仅黑方，仅启用禁手时）
+      if (_currentStone === STONE.BLACK && _forbiddenEnabled) {
+        const testBoard = Board.set(_board, r, c, STONE.BLACK);
+        const forbidden = RuleEngine.checkForbidden(testBoard, r, c);
+        if (forbidden) {
+          _lastForbiddenMsg = forbidden === 'overline' ? '禁手：长连！黑方不能落此处。'
+            : forbidden === 'double_four' ? '禁手：四四！黑方不能落此处。'
+            : '禁手：三三！黑方不能落此处。';
+          _notify();
+          return false;
+        }
+      }
+      _lastForbiddenMsg = '';
+
+      // 保存快照
+      if (_undoEnabled) {
+        _undoManager = UndoManager.push(_undoManager, {
+          board: _board,
+          currentStone: _currentStone,
+          lastMove: _lastMove,
+        });
+      }
+
+      _hintMove   = null;
+      _hintReason = '';
+
+      _board = Board.set(_board, r, c, _currentStone);
+      _lastMove = { r, c };
+
+      if (RuleEngine.checkWin(_board, r, c, _currentStone)) {
+        _winner = _currentStone;
+        _winLine = _getWinLine(_board, r, c, _currentStone);
+        _state = 'game_over';
+        _notify();
+        return true;
+      }
+
+      if (RuleEngine.checkDraw(_board)) {
+        _winner = 'draw';
+        _state = 'game_over';
+        _notify();
+        return true;
+      }
+
+      _currentStone = _currentStone === STONE.BLACK ? STONE.WHITE : STONE.BLACK;
+
+      // PvE 模式：轮到 AI
+      if (_mode === GAME_MODE.PVE && _currentStone === STONE.WHITE) {
+        _aiMove();
+      } else {
+        _state = 'playing';
+        _notify();
+      }
+
+      return true;
+    },
+
+    // 悔棋：PvP 撤销1步，PvE 撤销2步（玩家+AI各一步）
+    undo() {
+      if (!_undoEnabled) return { success: false, hint: null };
+      if (UndoManager.isEmpty(_undoManager)) return { success: false, hint: null };
+      if (_state === 'ai_thinking') return { success: false, hint: null };
+
+      let undoneMove = null;
+
+      if (_mode === GAME_MODE.PVE) {
+        // 撤销 AI 的落子（如果有）
+        const r1 = UndoManager.pop(_undoManager);
+        if (!r1) return { success: false, hint: null };
+        _undoManager = r1.manager;
+        const snap1 = r1.snapshot;
+
+        // 再撤销玩家的落子
+        const r2 = UndoManager.pop(_undoManager);
+        if (r2) {
+          undoneMove = { ..._lastMove, stone: snap1.currentStone };
+          _undoManager = r2.manager;
+          const snap2 = r2.snapshot;
+          _board        = snap2.board;
+          _currentStone = snap2.currentStone;
+          _lastMove     = snap2.lastMove;
+        } else {
+          // 只有一步可撤销
+          undoneMove = { ..._lastMove, stone: snap1.currentStone };
+          _board        = snap1.board;
+          _currentStone = snap1.currentStone;
+          _lastMove     = snap1.lastMove;
+        }
+      } else {
+        const result = UndoManager.pop(_undoManager);
+        if (!result) return { success: false, hint: null };
+        undoneMove = { ..._lastMove, stone: _currentStone === STONE.BLACK ? STONE.WHITE : STONE.BLACK };
+        _undoManager  = result.manager;
+        _board        = result.snapshot.board;
+        _currentStone = result.snapshot.currentStone;
+        _lastMove     = result.snapshot.lastMove;
+      }
+
+      _state  = 'playing';
+      _winner = null;
+      _winLine = null;
+
+      // 生成教学提示（PvE 模式）
+      let hint = null;
+      if (_mode === GAME_MODE.PVE && undoneMove) {
+        hint = AIEngine.getUndoHint(_board, undoneMove, _lang);
+      }
+
+      _notify();
+      return { success: true, hint };
+    },
+
+    setMode(mode) {
+      _mode = mode;
+      Game.reset();
+    },
+
+    setDifficulty(difficulty) {
+      _difficulty = difficulty;
+    },
+
+    setUndoEnabled(enabled) {
+      _undoEnabled = enabled;
+      if (!enabled) _undoManager = UndoManager.clear(_undoManager);
+      _notify();
+    },
+
+    setForbiddenEnabled(enabled) {
+      _forbiddenEnabled = enabled;
+      _lastForbiddenMsg = '';
+      _notify();
+    },
+
+    getHint() {
+      if (_state !== 'playing') return;
+      if (_mode === GAME_MODE.PVE && _currentStone === STONE.WHITE) return; // AI's turn
+      const move = AIEngine.getBestMoveSync(_board, _currentStone, _difficulty);
+      if (!move) return;
+      const testBoard = Board.set(_board, move.r, move.c, _currentStone);
+      _hintMove   = move;
+      _hintReason = '💡 ' + AIEngine.getAiReason(testBoard, move, _currentStone);
+      _notify();
+    },
+
+    setLang(lang) {
+      _lang = lang;
+      I18n.setLang(lang);
+      _notify();
+    },
+
+    getState() {
+      return {
+        board:        _board,
+        currentStone: _currentStone,
+        mode:         _mode,
+        difficulty:   _difficulty,
+        undoEnabled:  _undoEnabled,
+        undoSize:     UndoManager.size(_undoManager),
+        state:        _state,
+        winner:       _winner,
+        lastMove:     _lastMove,
+        winLine:      _winLine,
+        lang:         _lang,
+        lastAiReason: _lastAiReason,
+        forbiddenEnabled: _forbiddenEnabled,
+        lastForbiddenMsg: _lastForbiddenMsg,
+        hintMove:     _hintMove,
+        hintReason:   _hintReason,
+      };
+    },
+  };
+})();
+
+// ============================================================
+// Renderer 模块（任务 12）
+// Canvas 绘制：网格、坐标标、天元星位、棋子、最后落子标记、胜线
+// ============================================================
+const Renderer = (() => {
+  const PADDING   = 28;   // 边距（留给坐标标签）
+  const CELL_SIZE = 30;   // 格子大小（px）
+  const BOARD_PX  = PADDING * 2 + CELL_SIZE * (Board.SIZE - 1); // 总画布尺寸
+
+  // 天元与星位（标准五子棋）
+  const STAR_POINTS = [
+    { r: 3, c: 3 }, { r: 3, c: 7 }, { r: 3, c: 11 },
+    { r: 7, c: 3 }, { r: 7, c: 7 }, { r: 7, c: 11 },
+    { r: 11, c: 3 }, { r: 11, c: 7 }, { r: 11, c: 11 },
+  ];
+
+  let _canvas = null;
+  let _ctx    = null;
+
+  return {
+    // 初始化，绑定 canvas 元素
+    init(canvas) {
+      _canvas = canvas;
+      _ctx    = canvas.getContext('2d');
+      _canvas.width  = BOARD_PX;
+      _canvas.height = BOARD_PX;
+    },
+
+    // 格子坐标 → 像素坐标（交叉点中心）
+    cellToPixel(r, c) {
+      if (!Board.isInBounds(r, c)) return null;
+      return {
+        x: PADDING + c * CELL_SIZE,
+        y: PADDING + r * CELL_SIZE,
+      };
+    },
+
+    // 像素坐标 → 最近格子坐标（点击判定，半格范围内）
+    pixelToCell(x, y) {
+      const c = Math.round((x - PADDING) / CELL_SIZE);
+      const r = Math.round((y - PADDING) / CELL_SIZE);
+      if (!Board.isInBounds(r, c)) return null;
+      // 检查是否在半格范围内
+      const px = PADDING + c * CELL_SIZE;
+      const py = PADDING + r * CELL_SIZE;
+      if (Math.abs(x - px) > CELL_SIZE / 2 || Math.abs(y - py) > CELL_SIZE / 2) return null;
+      return { r, c };
+    },
+
+    // 绘制空棋盘（网格 + 坐标标 + 星位）
+    drawBoard() {
+      if (!_ctx) return;
+      const ctx = _ctx;
+
+      // 背景
+      ctx.fillStyle = '#dcb468';
+      ctx.fillRect(0, 0, BOARD_PX, BOARD_PX);
+
+      ctx.strokeStyle = '#8b6040';
+      ctx.lineWidth   = 1;
+
+      // 网格线
+      for (let i = 0; i < Board.SIZE; i++) {
+        const x = PADDING + i * CELL_SIZE;
+        const y = PADDING + i * CELL_SIZE;
+        // 竖线
+        ctx.beginPath();
+        ctx.moveTo(x, PADDING);
+        ctx.lineTo(x, PADDING + (Board.SIZE - 1) * CELL_SIZE);
+        ctx.stroke();
+        // 横线
+        ctx.beginPath();
+        ctx.moveTo(PADDING, y);
+        ctx.lineTo(PADDING + (Board.SIZE - 1) * CELL_SIZE, y);
+        ctx.stroke();
+      }
+
+      // 列标（A-O）
+      ctx.fillStyle = '#5a3a1a';
+      ctx.font      = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let c = 0; c < Board.SIZE; c++) {
+        const x = PADDING + c * CELL_SIZE;
+        ctx.fillText(String.fromCharCode(65 + c), x, PADDING / 2);
+        ctx.fillText(String.fromCharCode(65 + c), x, BOARD_PX - PADDING / 2);
+      }
+
+      // 行标（1-15）
+      ctx.textAlign = 'right';
+      for (let r = 0; r < Board.SIZE; r++) {
+        const y = PADDING + r * CELL_SIZE;
+        ctx.fillText(String(r + 1), PADDING - 6, y);
+        ctx.fillText(String(r + 1), BOARD_PX - PADDING + 6, y);
+      }
+
+      // 星位实心点
+      for (const { r, c } of STAR_POINTS) {
+        const px = PADDING + c * CELL_SIZE;
+        const py = PADDING + r * CELL_SIZE;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#5a3a1a';
+        ctx.fill();
+      }
+    },
+
+    // 绘制单个棋子
+    drawStone(r, c, stone) {
+      if (!_ctx || stone === STONE.EMPTY) return;
+      const ctx = _ctx;
+      const pos = Renderer.cellToPixel(r, c);
+      if (!pos) return;
+      const radius = CELL_SIZE / 2 - 2;
+
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
+
+      if (stone === STONE.BLACK) {
+        const grad = ctx.createRadialGradient(pos.x - 3, pos.y - 3, 1, pos.x, pos.y, radius);
+        grad.addColorStop(0, '#666');
+        grad.addColorStop(1, '#111');
+        ctx.fillStyle = grad;
+        ctx.fill();
+      } else {
+        const grad = ctx.createRadialGradient(pos.x - 3, pos.y - 3, 1, pos.x, pos.y, radius);
+        grad.addColorStop(0, '#fff');
+        grad.addColorStop(1, '#ccc');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = '#555';
+        ctx.lineWidth   = 1;
+        ctx.stroke();
+      }
+    },
+
+    // 绘制最后落子标记（红色小圆点）
+    drawLastMoveMarker(r, c) {
+      if (!_ctx) return;
+      const pos = Renderer.cellToPixel(r, c);
+      if (!pos) return;
+      _ctx.beginPath();
+      _ctx.arc(pos.x, pos.y, 3, 0, Math.PI * 2);
+      _ctx.fillStyle = '#e74c3c';
+      _ctx.fill();
+    },
+
+    // 绘制提示落点标记（绿色闪烁圆圈）
+    drawHintMarker(r, c) {
+      if (!_ctx) return;
+      const pos = Renderer.cellToPixel(r, c);
+      if (!pos) return;
+      const ctx = _ctx;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(39, 174, 96, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, CELL_SIZE / 2 - 1, 0, Math.PI * 2);
+      ctx.stroke();
+      // 内圈
+      ctx.strokeStyle = 'rgba(39, 174, 96, 0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, CELL_SIZE / 2 - 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    },
+
+    // 绘制胜线高亮（半透明红色连线）
+    drawWinLine(winLine) {
+      if (!_ctx || !winLine || winLine.length < 2) return;
+      const ctx = _ctx;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(231, 76, 60, 0.7)';
+      ctx.lineWidth   = 5;
+      ctx.lineCap     = 'round';
+      ctx.beginPath();
+      const first = Renderer.cellToPixel(winLine[0].r, winLine[0].c);
+      ctx.moveTo(first.x, first.y);
+      for (let i = 1; i < winLine.length; i++) {
+        const p = Renderer.cellToPixel(winLine[i].r, winLine[i].c);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    },
+
+    // 清空画布（重绘空棋盘）
+    clear() {
+      Renderer.drawBoard();
+    },
+
+    // 完整重绘：棋盘 + 所有棋子 + 最后落子标记 + 胜线
+    render(gameState) {
+      Renderer.drawBoard();
+      const { board, lastMove, winLine, hintMove } = gameState;
+      for (let r = 0; r < Board.SIZE; r++) {
+        for (let c = 0; c < Board.SIZE; c++) {
+          const stone = Board.get(board, r, c);
+          if (stone !== STONE.EMPTY) Renderer.drawStone(r, c, stone);
+        }
+      }
+      if (lastMove) Renderer.drawLastMoveMarker(lastMove.r, lastMove.c);
+      if (winLine)  Renderer.drawWinLine(winLine);
+      if (hintMove) Renderer.drawHintMarker(hintMove.r, hintMove.c);
+    },
+  };
+})();
+
+// ============================================================
+// EventHandler（任务 13）
+// 绑定 Canvas 点击、按钮事件到 Game 方法
+// ============================================================
+const EventHandler = {
+  init() {
+    const canvas    = document.getElementById('board');
+    const undoBtn   = document.getElementById('undo-btn');
+    const resetBtn  = document.getElementById('reset-btn');
+    const undoToggle= document.getElementById('undo-toggle');
+    const langToggle= document.getElementById('lang-toggle');
+    const modeRadios= document.querySelectorAll('input[name="game-mode"]');
+    const diffRadios= document.querySelectorAll('input[name="difficulty"]');
+
+    // Canvas 点击 → 落子
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width  / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const x = (e.clientX - rect.left) * scaleX;
+      const y = (e.clientY - rect.top)  * scaleY;
+      const cell = Renderer.pixelToCell(x, y);
+      if (cell) Game.handleClick(cell.r, cell.c);
+    });
+
+    // 悔棋按钮
+    undoBtn.addEventListener('click', () => {
+      const result = Game.undo();
+      if (result.success && result.hint) {
+        const hintEl = document.getElementById('undo-hint');
+        hintEl.textContent = result.hint;
+        hintEl.style.display = 'block';
+      }
+    });
+
+    // 重新开始
+    resetBtn.addEventListener('click', () => {
+      document.getElementById('undo-hint').style.display = 'none';
+      Game.reset();
+    });
+
+    // 悔棋开关
+    undoToggle.addEventListener('change', () => {
+      Game.setUndoEnabled(undoToggle.checked);
+    });
+
+    // 语言切换
+    langToggle.addEventListener('click', () => {
+      const newLang = Game.getState().lang === LANG.ZH ? LANG.EN : LANG.ZH;
+      Game.setLang(newLang);
+    });
+
+    // 游戏模式切换
+    modeRadios.forEach(radio => {
+      radio.addEventListener('change', () => {
+        if (radio.checked) {
+          document.getElementById('undo-hint').style.display = 'none';
+          Game.setMode(radio.value);
+        }
+      });
+    });
+
+    // AI 难度切换
+    diffRadios.forEach(radio => {
+      radio.addEventListener('change', () => {
+        if (radio.checked) Game.setDifficulty(radio.value);
+      });
+    });
+
+    // 禁手规则开关
+    const forbiddenToggle = document.getElementById('forbidden-toggle');
+    if (forbiddenToggle) {
+      forbiddenToggle.addEventListener('change', () => {
+        Game.setForbiddenEnabled(forbiddenToggle.checked);
+      });
+    }
+
+    // 提示按钮
+    const hintBtn = document.getElementById('hint-btn');
+    if (hintBtn) {
+      hintBtn.addEventListener('click', () => {
+        Game.getHint();
+      });
+    }
+
+    // 模式标签切换（对战/学习）
+    document.querySelectorAll('.mode-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const isLearn = tab.dataset.tab === 'learn';
+        document.getElementById('app').style.display           = isLearn ? 'none' : 'flex';
+        document.getElementById('learning-panel').style.display= isLearn ? 'block' : 'none';
+        if (isLearn) LearningModeUI.show();
+      });
+    });
+
+    // 提示标记动画（每600ms重绘一次）
+    let _hintVisible = true;
+    setInterval(() => {
+      const st = Game.getState();
+      if (st.hintMove && st.state === 'playing') {
+        _hintVisible = !_hintVisible;
+        const animState = _hintVisible ? st : { ...st, hintMove: null };
+        Renderer.render(animState);
+        if (st.lastMove) Renderer.drawLastMoveMarker(st.lastMove.r, st.lastMove.c);
+      }
+    }, 600);
+  },
+
+  // 根据游戏状态更新 UI
+  update(state) {
+    const { currentStone, mode, undoEnabled, undoSize, state: gs, winner, lang } = state;
+
+    // 更新语言文本
+    document.getElementById('title-text').textContent         = I18n.t('title');
+    document.getElementById('tab-game').textContent           = I18n.t('tab_game');
+    document.getElementById('tab-learn').textContent          = I18n.t('tab_learn');
+    document.getElementById('label-mode').textContent         = I18n.t('label_mode');
+    document.getElementById('label-pvp').textContent          = I18n.t('label_pvp');
+    document.getElementById('label-pve').textContent          = I18n.t('label_pve');
+    document.getElementById('label-difficulty').textContent   = I18n.t('label_difficulty');
+    document.getElementById('label-easy').textContent         = I18n.t('label_easy');
+    document.getElementById('label-medium').textContent       = I18n.t('label_medium');
+    document.getElementById('label-hard').textContent         = I18n.t('label_hard');
+    document.getElementById('label-undo-toggle').textContent  = I18n.t('label_undo_toggle');
+    document.getElementById('undo-btn').textContent           = I18n.t('btn_undo');
+    document.getElementById('reset-btn').textContent          = I18n.t('btn_reset');
+    document.getElementById('hint-btn').textContent           = I18n.t('btn_hint');
+    document.getElementById('ai-thinking').textContent        = I18n.t('ai_thinking');
+    document.getElementById('lang-toggle').textContent        = I18n.t('lang_btn');
+
+    // 状态显示
+    const statusEl = document.getElementById('status-display');
+    const aiEl     = document.getElementById('ai-thinking');
+    statusEl.className = '';
+
+    if (gs === 'game_over') {
+      statusEl.classList.add('game-over');
+      if (winner === 'draw') {
+        statusEl.textContent = I18n.t('status_draw');
+      } else if (winner === STONE.BLACK) {
+        statusEl.textContent = I18n.t('status_black_win');
+      } else {
+        statusEl.textContent = I18n.t('status_white_win');
+      }
+      aiEl.style.display = 'none';
+    } else if (gs === 'ai_thinking') {
+      statusEl.textContent = I18n.t('ai_thinking');
+      statusEl.classList.add('white-turn');
+      aiEl.style.display = 'block';
+    } else {
+      aiEl.style.display = 'none';
+      if (currentStone === STONE.BLACK) {
+        statusEl.textContent = I18n.t('status_black');
+        statusEl.classList.add('black-turn');
+      } else {
+        statusEl.textContent = I18n.t('status_white');
+        statusEl.classList.add('white-turn');
+      }
+    }
+
+    // 悔棋按钮状态
+    const undoBtn = document.getElementById('undo-btn');
+    undoBtn.disabled = !undoEnabled || undoSize === 0 || gs === 'ai_thinking';
+
+    // AI 思路显示（仅 PvE 模式）
+    const aiReasonEl = document.getElementById('ai-reason');
+    if (aiReasonEl) {
+      if (mode === GAME_MODE.PVE && state.lastAiReason) {
+        aiReasonEl.textContent = state.lastAiReason;
+        aiReasonEl.style.display = 'block';
+      } else {
+        aiReasonEl.style.display = 'none';
+      }
+    }
+
+    // 禁手提示
+    const forbiddenHintEl = document.getElementById('forbidden-hint');
+    if (forbiddenHintEl) {
+      if (state.lastForbiddenMsg) {
+        forbiddenHintEl.textContent = state.lastForbiddenMsg;
+        forbiddenHintEl.style.display = 'block';
+        setTimeout(() => { forbiddenHintEl.style.display = 'none'; }, 2500);
+      }
+    }
+
+    // 提示解释
+    const hintReasonEl = document.getElementById('hint-reason');
+    if (hintReasonEl) {
+      if (state.hintReason) {
+        hintReasonEl.textContent = state.hintReason;
+        hintReasonEl.style.display = 'block';
+      } else {
+        hintReasonEl.style.display = 'none';
+      }
+    }
+
+    // 提示按钮状态
+    const hintBtn = document.getElementById('hint-btn');
+    if (hintBtn) {
+      const isPlayerTurn = gs === 'playing' && !(state.mode === GAME_MODE.PVE && state.currentStone === STONE.WHITE);
+      hintBtn.disabled = !isPlayerTurn;
+    }
+
+    // 难度面板显示（仅 PvE 模式）
+    document.getElementById('difficulty-section').style.display = mode === GAME_MODE.PVE ? '' : 'none';
+
+    // 重绘棋盘
+    Renderer.render(state);
+  },
+};
+
+// ============================================================
+// LearningModeUI 模块（任务 14）
+// 学习模式：章节内容 + 互动练习题
+// ============================================================
+
+// 学习内容数据（中英双语，5章节 + 5道练习题）
+const LEARNING_DATA = {
+  chapters: [
+    {
+      id: 'ch_basic',
+      content: {
+        zh: `<h3>基础规则</h3>
+<p>五子棋是一种两人对弈的纯策略棋类游戏，棋盘为 15×15 的方格。</p>
+<p><strong>目标：</strong>先在横、竖或斜方向连成五子的一方获胜。</p>
+<p><strong>落子规则：</strong>黑方先行，双方交替落子，每次只能落一子，落在空格交叉点上。</p>
+<p><strong>胜负判定：</strong>任意方向连成五子（含五子以上）即获胜；棋盘落满无人获胜则为平局。</p>`,
+        en: `<h3>Basic Rules</h3>
+<p>Gomoku is a two-player strategy game played on a 15×15 grid.</p>
+<p><strong>Goal:</strong> Be the first to form an unbroken line of five stones horizontally, vertically, or diagonally.</p>
+<p><strong>Moves:</strong> Black goes first. Players alternate placing one stone per turn on any empty intersection.</p>
+<p><strong>Win condition:</strong> Five or more consecutive stones in any direction wins. A full board with no winner is a draw.</p>`,
+      },
+    },
+    {
+      id: 'ch_patterns',
+      content: {
+        zh: `<h3>常见棋型</h3>
+<p>掌握棋型是提升棋力的关键。以下是六种核心棋型：</p>
+<p><strong>活四：</strong>四子连线，两端均空。对手无法同时封堵两端，必胜棋型。</p>
+<p><strong>冲四：</strong>四子连线，一端被封。需要一步完成五连，对手必须防守。</p>
+<p><strong>活三：</strong>三子连线，两端均空。可以发展为活四，威胁极大。</p>
+<p><strong>眠三：</strong>三子连线，一端被封。威胁较弱，但仍需关注。</p>
+<p><strong>双三：</strong>同时形成两个活三。对手无法同时防守，通常必胜。</p>
+<p><strong>双四：</strong>同时形成两个冲四或活四。必胜棋型。</p>`,
+        en: `<h3>Patterns</h3>
+<p>Understanding patterns is key to improving your game.</p>
+<p><strong>Open Four:</strong> Four in a row, both ends open. Opponent cannot block both ends — winning threat.</p>
+<p><strong>Four:</strong> Four in a row, one end blocked. Must complete five in one move — opponent must defend.</p>
+<p><strong>Open Three:</strong> Three in a row, both ends open. Can develop into open four — strong threat.</p>
+<p><strong>Three:</strong> Three in a row, one end blocked. Weaker threat but still worth watching.</p>
+<p><strong>Double Three:</strong> Two open threes simultaneously. Opponent cannot block both — usually winning.</p>
+<p><strong>Double Four:</strong> Two fours simultaneously. Winning pattern.</p>`,
+      },
+    },
+    {
+      id: 'ch_attack',
+      content: {
+        zh: `<h3>进攻技巧</h3>
+<p><strong>1. 优先占据中心：</strong>棋盘中心区域（天元附近）控制更多方向，开局应尽量占据中心。</p>
+<p><strong>2. 构建双重威胁：</strong>同时制造两个以上的威胁（双三、双四），迫使对手顾此失彼。</p>
+<p><strong>3. 连续进攻：</strong>每步落子都应有进攻意图，避免被动防守。</p>
+<p><strong>4. 活三优先：</strong>活三比眠三威胁更大，优先构建活三。</p>
+<p><strong>5. 斜线利用：</strong>斜线方向往往被忽视，善用斜线可出奇制胜。</p>`,
+        en: `<h3>Attack Techniques</h3>
+<p><strong>1. Control the center:</strong> The center area (near Tengen) controls more directions. Occupy it early.</p>
+<p><strong>2. Build double threats:</strong> Create two or more threats simultaneously (double three, double four) to overwhelm the opponent.</p>
+<p><strong>3. Continuous attack:</strong> Every move should have offensive intent. Avoid purely defensive play.</p>
+<p><strong>4. Prefer open threes:</strong> Open threes are more threatening than blocked threes.</p>
+<p><strong>5. Use diagonals:</strong> Diagonal lines are often overlooked — use them for surprise attacks.</p>`,
+      },
+    },
+    {
+      id: 'ch_defense',
+      content: {
+        zh: `<h3>防守技巧</h3>
+<p><strong>1. 优先防活四：</strong>对手形成活四时必须立即防守，否则必败。</p>
+<p><strong>2. 防双三/双四：</strong>对手即将形成双三或双四时，需提前预判并阻断。</p>
+<p><strong>3. 防守兼进攻：</strong>防守时尽量选择同时具有进攻价值的位置。</p>
+<p><strong>4. 识别假威胁：</strong>学会判断对手的威胁是否真实，避免被虚招牵着走。</p>
+<p><strong>5. 全局视野：</strong>不要只盯着局部，要关注整个棋盘的形势变化。</p>`,
+        en: `<h3>Defense Techniques</h3>
+<p><strong>1. Block open fours immediately:</strong> An open four must be blocked right away or you will lose.</p>
+<p><strong>2. Prevent double threats:</strong> Anticipate and block double three or double four formations before they happen.</p>
+<p><strong>3. Defensive offense:</strong> When defending, choose positions that also create offensive threats.</p>
+<p><strong>4. Identify fake threats:</strong> Learn to distinguish real threats from bluffs to avoid being misled.</p>
+<p><strong>5. Board-wide vision:</strong> Don't focus only on one area — keep track of the whole board.</p>`,
+      },
+    },
+    {
+      id: 'ch_forbidden',
+      content: {
+        zh: `<h3>禁手规则（黑方限制）</h3>
+<p>在正式五子棋规则中，黑方（先手）受到禁手限制，以平衡先手优势。白方无禁手限制。</p>
+
+<h3>一、长连禁手</h3>
+<p>黑方落子后形成<strong>6子或以上</strong>的连线，判负。例如：黑方已有5子连线，再延伸到6子，不算获胜，反而判负。</p>
+<p>注意：白方形成6连以上仍算获胜。</p>
+
+<h3>二、四四禁手</h3>
+<p>黑方一步棋同时形成<strong>两个或以上的四</strong>（活四或冲四），判负。</p>
+<p>例如：黑方落子后，横向形成冲四，同时纵向也形成冲四，这就是四四禁手。</p>
+
+<h3>三、三三禁手</h3>
+<p>黑方一步棋同时形成<strong>两个或以上的活三</strong>，判负。</p>
+<p>注意：眠三（一端被封的三）不算在内，只有活三（两端均空的三）才计入三三禁手。</p>
+
+<h3>四、禁手的战略意义</h3>
+<p>禁手规则让黑方不能随意构建双三/双四，必须更精心地规划进攻路线。</p>
+<p>白方可以利用禁手点来诱导黑方落入禁手陷阱，这是高级对局中的重要技巧。</p>
+<p>本游戏中可在右侧面板开启/关闭禁手规则。</p>`,
+      },
+    },
+    {
+      id: 'ch_winning',
+      content: {
+        zh: `<h3>先手必胜套路</h3>
+<p>在标准五子棋中，黑方（先手）拥有天然优势。掌握以下经典必胜套路，可以在对局中占据主动。</p>
+
+<h3>一、花月开局</h3>
+<p>花月是最经典的先手必胜开局之一。</p>
+<p><strong>第1手：</strong>黑方落天元（H8，棋盘正中心）。占据中心是五子棋开局的第一原则，控制四个方向。</p>
+<p><strong>第2手：</strong>白方通常在天元周围防守。</p>
+<p><strong>第3手：</strong>黑方在天元斜方向落子（如 G7 或 I9），开始构建斜线活三。</p>
+<p><strong>核心思路：</strong>通过斜线方向的活三，逐步逼迫白方防守，最终在白方顾此失彼时形成双三或双四必胜。</p>
+
+<h3>二、斜月开局</h3>
+<p><strong>第1手：</strong>天元（H8）。</p>
+<p><strong>第3手：</strong>黑方在天元正上方或正右方落子，构建直线活三。</p>
+<p><strong>核心思路：</strong>直线活三配合斜线活三，形成"L型"双三威胁。白方只能防守一个方向，黑方在另一方向完成五连。</p>
+
+<h3>三、浦月开局</h3>
+<p><strong>第1手：</strong>天元（H8）。</p>
+<p><strong>第3手：</strong>黑方在天元旁边紧邻落子（如 H9），构建紧凑的双向威胁。</p>
+<p><strong>核心思路：</strong>紧凑布局让黑方在小范围内快速形成多个活三，白方防不胜防。</p>
+
+<h3>四、必胜的关键原则</h3>
+<p><strong>1. 双三必胜：</strong>同时形成两个活三，白方只能堵一个，黑方在另一个方向形成活四获胜。</p>
+<p><strong>2. 四三必胜：</strong>同时形成一个冲四和一个活三。白方必须堵冲四，黑方活三发展为活四获胜。</p>
+<p><strong>3. 双四必胜：</strong>同时形成两个冲四，白方只能堵一个，黑方在另一个方向五连获胜。</p>
+<p><strong>4. 连续进攻：</strong>每步棋都要有威胁，不给白方喘息机会。一旦停止进攻，白方可能反击。</p>`,
+      },
+    },
+    {
+      id: 'ch_ai_battle',
+      content: {
+        zh: `<h3>挑战最强AI</h3><p>切换到对战模式，选择"人机对战"并将难度设为"困难"，即可挑战最强AI。AI每步落子后会在右侧显示思路分析，帮助你理解高手的下棋逻辑。</p><p style="margin-top:12px"><button onclick="document.querySelector('[data-tab=game]').click();document.querySelector('input[value=pve]').click();document.querySelector('input[value=hard]').click();document.querySelectorAll('input[name=difficulty]').forEach(r=>r.checked=r.value==='hard');(function(){var e=new Event('change');document.querySelector('input[value=hard]').dispatchEvent(e);})()" style="background:#3a2a1a;color:#f5e6c8;border:none;border-radius:4px;padding:8px 20px;cursor:pointer;font-size:0.95rem">立即开始挑战 →</button></p>`,
+      },
+    },
+    {
+      id: 'ch_practice',
+      content: {
+        zh: `<h3>互动练习</h3><p>通过以下练习题检验你的棋力。点击棋盘上的最佳落子位置！</p>`,
+        en: `<h3>Practice</h3><p>Test your skills with the following puzzles. Click the best move on the board!</p>`,
+      },
+      hasPuzzles: true,
+    },
+  ],
+
+  puzzles: [
+    {
+      id: 'p1',
+      desc: { zh: '黑方如何一步获胜？（横向活四）', en: 'How can Black win in one move? (Horizontal open four)' },
+      // 黑方在行7，列3-6有4子，列7为空（获胜位置），列2也为空
+      setup: [
+        { r: 7, c: 3, stone: 1 }, { r: 7, c: 4, stone: 1 },
+        { r: 7, c: 5, stone: 1 }, { r: 7, c: 6, stone: 1 },
+        { r: 6, c: 8, stone: 2 }, { r: 8, c: 8, stone: 2 },
+      ],
+      correctMoves: [{ r: 7, c: 7 }, { r: 7, c: 2 }],
+    },
+    {
+      id: 'p2',
+      desc: { zh: '白方如何阻止黑方获胜？（防守冲四）', en: 'How can White block Black from winning? (Block four)' },
+      setup: [
+        { r: 7, c: 0, stone: 1 }, { r: 7, c: 1, stone: 1 },
+        { r: 7, c: 2, stone: 1 }, { r: 7, c: 3, stone: 1 },
+        { r: 6, c: 5, stone: 2 },
+      ],
+      correctMoves: [{ r: 7, c: 4 }],
+      playerStone: 2,
+    },
+    {
+      id: 'p3',
+      desc: { zh: '黑方如何构建双三？', en: 'How can Black create a double three?' },
+      setup: [
+        { r: 7, c: 5, stone: 1 }, { r: 7, c: 6, stone: 1 },
+        { r: 6, c: 7, stone: 1 }, { r: 8, c: 7, stone: 1 },
+        { r: 5, c: 9, stone: 2 }, { r: 9, c: 9, stone: 2 },
+      ],
+      correctMoves: [{ r: 7, c: 7 }],
+    },
+    {
+      id: 'p4',
+      desc: { zh: '黑方如何一步获胜？（纵向五连）', en: 'How can Black win in one move? (Vertical five)' },
+      setup: [
+        { r: 3, c: 7, stone: 1 }, { r: 4, c: 7, stone: 1 },
+        { r: 5, c: 7, stone: 1 }, { r: 6, c: 7, stone: 1 },
+        { r: 3, c: 8, stone: 2 }, { r: 4, c: 8, stone: 2 },
+      ],
+      correctMoves: [{ r: 7, c: 7 }, { r: 2, c: 7 }],
+    },
+    {
+      id: 'p5',
+      desc: { zh: '白方如何阻止黑方双三？', en: 'How can White prevent Black\'s double three?' },
+      setup: [
+        { r: 7, c: 5, stone: 1 }, { r: 7, c: 6, stone: 1 },
+        { r: 6, c: 7, stone: 1 }, { r: 8, c: 7, stone: 1 },
+        { r: 5, c: 9, stone: 2 },
+      ],
+      correctMoves: [{ r: 7, c: 7 }],
+      playerStone: 2,
+    },
+    {
+      id: 'pw1',
+      desc: { zh: '【先手必胜】黑方如何一步形成双三必胜？' },
+      setup: [
+        { r: 7, c: 7, stone: 1 },
+        { r: 7, c: 8, stone: 1 },
+        { r: 6, c: 7, stone: 1 },
+        { r: 6, c: 9, stone: 2 },
+        { r: 8, c: 9, stone: 2 },
+        { r: 5, c: 10, stone: 2 },
+      ],
+      correctMoves: [{ r: 5, c: 7 }],
+      explanation: { zh: '落在(F8)，同时形成横向活三和纵向活三，构成双三必胜！' },
+    },
+    {
+      id: 'pw2',
+      desc: { zh: '【先手必胜】黑方如何一步形成四三必胜？' },
+      setup: [
+        { r: 7, c: 5, stone: 1 },
+        { r: 7, c: 6, stone: 1 },
+        { r: 7, c: 7, stone: 1 },
+        { r: 6, c: 7, stone: 1 },
+        { r: 8, c: 7, stone: 1 },
+        { r: 7, c: 9, stone: 2 },
+        { r: 6, c: 9, stone: 2 },
+      ],
+      correctMoves: [{ r: 7, c: 8 }],
+      explanation: { zh: '落在(H8)，横向形成冲四，同时纵向形成活三，四三必胜！' },
+    },
+    {
+      id: 'pw3',
+      desc: { zh: '【先手必胜】黑方如何利用斜线形成双三？' },
+      setup: [
+        { r: 7, c: 7, stone: 1 },
+        { r: 8, c: 8, stone: 1 },
+        { r: 6, c: 8, stone: 1 },
+        { r: 8, c: 6, stone: 1 },
+        { r: 5, c: 10, stone: 2 },
+        { r: 10, c: 5, stone: 2 },
+      ],
+      correctMoves: [{ r: 9, c: 9 }],
+      explanation: { zh: '落在(J10)，斜线方向形成活三，同时配合另一斜线活三，双三必胜！' },
+    },
+    {
+      id: 'pw4',
+      desc: { zh: '【禁手】黑方哪里落子会触发三三禁手？' },
+      setup: [
+        { r: 7, c: 5, stone: 1 },
+        { r: 7, c: 6, stone: 1 },
+        { r: 6, c: 7, stone: 1 },
+        { r: 8, c: 7, stone: 1 },
+        { r: 5, c: 9, stone: 2 },
+        { r: 9, c: 9, stone: 2 },
+      ],
+      correctMoves: [{ r: 7, c: 7 }],
+      explanation: { zh: '落在(H8)会同时形成横向活三和纵向活三，触发三三禁手！黑方不能落此处。' },
+      isForbiddenPuzzle: true,
+    },
+    {
+      id: 'pw5',
+      desc: { zh: '【进攻】黑方如何一步形成活四？' },
+      setup: [
+        { r: 7, c: 4, stone: 1 },
+        { r: 7, c: 5, stone: 1 },
+        { r: 7, c: 6, stone: 1 },
+        { r: 6, c: 8, stone: 2 },
+        { r: 8, c: 8, stone: 2 },
+      ],
+      correctMoves: [{ r: 7, c: 7 }],
+      explanation: { zh: '落在(H8)，形成横向活四（两端均空），白方必须立即防守！' },
+    },
+    {
+      id: 'pw6',
+      desc: { zh: '【防守】白方如何同时封堵黑方两个方向的威胁？' },
+      setup: [
+        { r: 6, c: 6, stone: 1 },
+        { r: 7, c: 7, stone: 1 },
+        { r: 8, c: 6, stone: 1 },
+        { r: 8, c: 8, stone: 1 },
+        { r: 5, c: 9, stone: 2 },
+        { r: 9, c: 5, stone: 2 },
+      ],
+      correctMoves: [{ r: 7, c: 6 }],
+      playerStone: 2,
+      explanation: { zh: '落在(G8)，同时封堵黑方斜线和纵向的活三威胁，一步防两路！' },
+    },
+  ],
+};
+
+const LearningModeUI = (() => {
+  let _currentChapterIdx = 0;
+  let _currentPuzzleIdx  = 0;
+  let _puzzleCanvas      = null;
+  let _puzzleCtx         = null;
+  const PCELL = 24; // 练习题棋盘格子大小
+  const PPAD  = 20; // 练习题棋盘边距
+
+  function _renderPuzzleBoard(puzzle) {
+    if (!_puzzleCanvas) return;
+    const size = Board.SIZE;
+    const px   = PPAD * 2 + PCELL * (size - 1);
+    _puzzleCanvas.width  = px;
+    _puzzleCanvas.height = px;
+    const ctx = _puzzleCtx;
+
+    // 背景
+    ctx.fillStyle = '#dcb468';
+    ctx.fillRect(0, 0, px, px);
+    ctx.strokeStyle = '#8b6040';
+    ctx.lineWidth = 1;
+
+    // 网格
+    for (let i = 0; i < size; i++) {
+      const x = PPAD + i * PCELL;
+      const y = PPAD + i * PCELL;
+      ctx.beginPath(); ctx.moveTo(x, PPAD); ctx.lineTo(x, PPAD + (size-1)*PCELL); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(PPAD, y); ctx.lineTo(PPAD + (size-1)*PCELL, y); ctx.stroke();
+    }
+
+    // 棋子
+    for (const { r, c, stone } of puzzle.setup) {
+      const x = PPAD + c * PCELL;
+      const y = PPAD + r * PCELL;
+      const rad = PCELL / 2 - 2;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fillStyle = stone === 1 ? '#111' : '#eee';
+      ctx.fill();
+      if (stone === 2) { ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.stroke(); }
+    }
+  }
+
+  function _showPuzzle(idx) {
+    const lang = I18n.getLang();
+    const puzzles = LEARNING_DATA.puzzles;
+    if (idx >= puzzles.length) {
+      document.getElementById('puzzle-area').style.display = 'none';
+      return;
+    }
+    _currentPuzzleIdx = idx;
+    const puzzle = puzzles[idx];
+    document.getElementById('puzzle-title').textContent = `${I18n.t('puzzle_title')} ${idx + 1}/${puzzles.length}`;
+    document.getElementById('puzzle-area').style.display = 'block';
+    document.getElementById('puzzle-feedback').style.display = 'none';
+
+    // 描述
+    const descEl = document.getElementById('puzzle-desc');
+    if (descEl) descEl.textContent = puzzle.desc[lang] || puzzle.desc.zh;
+
+    _renderPuzzleBoard(puzzle);
+  }
+
+  function _handlePuzzleClick(e) {
+    const lang = I18n.getLang();
+    const puzzle = LEARNING_DATA.puzzles[_currentPuzzleIdx];
+    if (!puzzle) return;
+
+    const rect = _puzzleCanvas.getBoundingClientRect();
+    const scaleX = _puzzleCanvas.width  / rect.width;
+    const scaleY = _puzzleCanvas.height / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top)  * scaleY;
+
+    const c = Math.round((x - PPAD) / PCELL);
+    const r = Math.round((y - PPAD) / PCELL);
+    if (!Board.isInBounds(r, c)) return;
+
+    const isCorrect = puzzle.correctMoves.some(m => m.r === r && m.c === c);
+    const fbEl = document.getElementById('puzzle-feedback');
+    fbEl.style.display = 'block';
+    fbEl.className = isCorrect ? 'correct' : 'wrong';
+    if (isCorrect && puzzle.explanation) {
+      const lang = I18n.getLang();
+      fbEl.textContent = I18n.t('puzzle_correct') + ' ' + (puzzle.explanation[lang] || puzzle.explanation.zh || '');
+    } else {
+      fbEl.textContent = isCorrect ? I18n.t('puzzle_correct') : I18n.t('puzzle_wrong');
+    }
+
+    if (isCorrect) {
+      ProgressTracker.markPuzzleDone(puzzle.id);
+      LearningModeUI.updateProgress();
+    }
+  }
+
+  return {
+    show() {
+      _puzzleCanvas = document.getElementById('puzzle-board');
+      _puzzleCtx    = _puzzleCanvas ? _puzzleCanvas.getContext('2d') : null;
+
+      // 绑定练习题点击
+      if (_puzzleCanvas) {
+        _puzzleCanvas.onclick = _handlePuzzleClick;
+      }
+
+      // 绑定下一题按钮
+      const nextBtn = document.getElementById('puzzle-next-btn');
+      if (nextBtn) {
+        nextBtn.onclick = () => {
+          _showPuzzle((_currentPuzzleIdx + 1) % LEARNING_DATA.puzzles.length);
+        };
+        nextBtn.textContent = I18n.t('puzzle_next');
+      }
+
+      LearningModeUI.renderChapterList();
+      LearningModeUI.renderChapter(0);
+    },
+
+    hide() {
+      document.getElementById('learning-panel').style.display = 'none';
+    },
+
+    renderChapterList() {
+      const lang = I18n.getLang();
+      const listEl = document.getElementById('chapter-list');
+      listEl.innerHTML = '';
+      LEARNING_DATA.chapters.forEach((ch, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'chapter-btn' +
+          (ProgressTracker.isChapterDone(ch.id) ? ' done' : '') +
+          (idx === _currentChapterIdx ? ' active' : '');
+        btn.textContent = I18n.t(ch.id);
+        btn.onclick = () => LearningModeUI.renderChapter(idx);
+        listEl.appendChild(btn);
+      });
+    },
+
+    renderChapter(idx) {
+      _currentChapterIdx = idx;
+      const lang = I18n.getLang();
+      const ch   = LEARNING_DATA.chapters[idx];
+      const contentEl = document.getElementById('chapter-content');
+      contentEl.innerHTML = (ch.content[lang] || ch.content.zh);
+
+      // 更新章节按钮高亮
+      document.querySelectorAll('.chapter-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === idx);
+      });
+
+      // 显示/隐藏练习题区域
+      if (ch.hasPuzzles) {
+        _showPuzzle(0);
+      } else {
+        document.getElementById('puzzle-area').style.display = 'none';
+        ProgressTracker.markChapterDone(ch.id);
+        LearningModeUI.updateProgress();
+      }
+    },
+
+    updateProgress() {
+      LearningModeUI.renderChapterList();
+    },
+  };
+})();
+
+// ============================================================
+// 入口：页面加载后初始化
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  // Canvas 支持检测
+  const canvas = document.getElementById('board');
+  if (!canvas.getContext) {
+    canvas.style.display = 'none';
+    document.getElementById('board-fallback').style.display = 'block';
+    return;
+  }
+
+  // 初始化 Renderer
+  Renderer.init(canvas);
+
+  // 读取存储的语言偏好
+  let savedLang = LANG.ZH;
+  try { savedLang = localStorage.getItem(STORAGE_KEYS.LANG) || LANG.ZH; } catch (e) {}
+
+  // 初始化 Game（注册 onUpdate 回调）
+  Game.init({
+    mode:        GAME_MODE.PVP,
+    difficulty:  DIFFICULTY.MEDIUM,
+    undoEnabled: true,
+    lang:        savedLang,
+    onUpdate(state) {
+      EventHandler.update(state);
+      // 持久化语言偏好
+      try { localStorage.setItem(STORAGE_KEYS.LANG, state.lang); } catch (e) {}
+    },
+  });
+
+  // 初始化 EventHandler（绑定所有 DOM 事件）
+  EventHandler.init();
+
+  // 同步 UI 控件初始状态
+  const initState = Game.getState();
+  document.getElementById('undo-toggle').checked = initState.undoEnabled;
+  document.querySelectorAll('input[name="game-mode"]').forEach(r => {
+    r.checked = r.value === initState.mode;
+  });
+  document.querySelectorAll('input[name="difficulty"]').forEach(r => {
+    r.checked = r.value === initState.difficulty;
+  });
+
+  // 添加练习题描述元素（如果不存在）
+  const puzzleArea = document.getElementById('puzzle-area');
+  if (!document.getElementById('puzzle-desc')) {
+    const descEl = document.createElement('p');
+    descEl.id = 'puzzle-desc';
+    descEl.style.cssText = 'margin-bottom:8px;font-size:0.9rem;color:#3a2a1a;';
+    puzzleArea.insertBefore(descEl, document.getElementById('puzzle-board'));
+  }
+});
+</script>
+</body>
+</html>
