@@ -5,6 +5,8 @@ use axum::{
     routing::get,
     Router,
 };
+use std::error::Error;
+use std::io;
 use std::sync::Arc;
 use std::sync::Mutex;
 use tokio::sync::RwLock;
@@ -23,22 +25,14 @@ use wuziqi_backend::ws::room::RoomManager;
 use wuziqi_backend::AppState;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     env_logger::init();
     log::info!("🚀 五子棋后端启动中...");
-    let config = AppConfig::from_env()
-        .unwrap_or_else(|err| panic!("failed to load application config: {}", err));
+    let config = AppConfig::from_env()?;
 
     let state = Arc::new(AppState {
         rooms: RwLock::new(RoomManager::new()),
-        replays: Mutex::new(
-            ReplayStore::from_path(1_000, &config.replay_store_path).unwrap_or_else(|err| {
-                panic!(
-                    "failed to load replay store {}: {}",
-                    config.replay_store_path, err
-                )
-            }),
-        ),
+        replays: Mutex::new(ReplayStore::from_path(1_000, &config.replay_store_path)?),
     });
 
     let app = Router::new()
@@ -47,54 +41,62 @@ async fn main() {
         .route("/api/replays", get(list_replays))
         .route("/api/replays/{id}", get(get_replay).delete(delete_replay))
         .layer(TraceLayer::new_for_http())
-        .layer(cors_layer(&config))
+        .layer(cors_layer(&config)?)
         .with_state(state);
 
     let bind_addr = format!("{}:{}", config.server_host, config.server_port);
-    let listener = tokio::net::TcpListener::bind(&bind_addr)
-        .await
-        .unwrap_or_else(|err| panic!("failed to bind {}: {}", bind_addr, err));
+    let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
     log::info!("✅ 服务器运行在 http://{}", bind_addr);
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
-        .await
-        .unwrap_or_else(|err| panic!("server error: {}", err));
+        .await?;
+    Ok(())
 }
 
-fn cors_layer(config: &AppConfig) -> CorsLayer {
+fn cors_layer(config: &AppConfig) -> Result<CorsLayer, io::Error> {
     let layer = CorsLayer::new()
         .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::OPTIONS])
         .allow_headers(Any);
 
     if config.allowed_origins.iter().any(|origin| origin == "*") {
-        return layer.allow_origin(Any);
+        return Ok(layer.allow_origin(Any));
     }
 
     let origins = config
         .allowed_origins
         .iter()
         .map(|origin| {
-            HeaderValue::from_str(origin)
-                .unwrap_or_else(|err| panic!("invalid ALLOWED_ORIGINS value `{}`: {}", origin, err))
+            HeaderValue::from_str(origin).map_err(|err| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("invalid ALLOWED_ORIGINS value `{origin}`: {err}"),
+                )
+            })
         })
-        .collect::<Vec<_>>();
+        .collect::<Result<Vec<_>, _>>()?;
 
-    layer.allow_origin(AllowOrigin::list(origins))
+    Ok(layer.allow_origin(AllowOrigin::list(origins)))
 }
 
 async fn shutdown_signal() {
     let ctrl_c = async {
-        tokio::signal::ctrl_c()
-            .await
-            .expect("failed to install Ctrl-C handler");
+        if let Err(err) = tokio::signal::ctrl_c().await {
+            log::warn!("failed to install Ctrl-C handler: {}", err);
+            std::future::pending::<()>().await;
+        }
     };
 
     #[cfg(unix)]
     let terminate = async {
-        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-            .expect("failed to install SIGTERM handler")
-            .recv()
-            .await;
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut signal) => {
+                signal.recv().await;
+            }
+            Err(err) => {
+                log::warn!("failed to install SIGTERM handler: {}", err);
+                std::future::pending::<()>().await;
+            }
+        }
     };
 
     #[cfg(not(unix))]
