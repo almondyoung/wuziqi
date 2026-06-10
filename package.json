@@ -4,7 +4,13 @@
   "description": "五子棋 H5 游戏",
   "type": "module",
   "scripts": {
-    "test": "vitest --run wuziqi.test.js"
+    "test": "vitest --run wuziqi.test.js",
+    "test:legacy": "vitest --run wuziqi.test.js",
+    "test:backend": "cd backend && cargo test --offline",
+    "build:backend": "cd backend && cargo build --release --offline",
+    "typecheck:frontend": "npm --prefix frontend run typecheck",
+    "build:frontend": "npm --prefix frontend run build",
+    "verify": "npm run test:backend && npm run typecheck:frontend && npm run build:frontend && npm run build:backend"
   },
   "devDependencies": {
     "vitest": "^1.6.0",

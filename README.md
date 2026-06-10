@@ -107,7 +107,12 @@ cargo run
 |------|--------|------|
 | `HOST` | `0.0.0.0` | 监听地址 |
 | `PORT` | `3000` | 监听端口 |
-| `DATABASE_URL` | 无（暂不使用） | PostgreSQL 连接串 |
+| `ALLOWED_ORIGINS` | `*` | CORS 允许来源，多个来源用逗号分隔 |
+| `REPLAY_STORE_PATH` | `data/replays.json` | 服务端权威复盘持久化文件 |
+| `DATABASE_URL` | `postgres://localhost/wuziqi` | PostgreSQL 连接串（当前非必需） |
+| `JWT_SECRET` | 开发默认值 | JWT 密钥，生产环境必须覆盖 |
+
+可复制 `backend/.env.example` 作为本地配置参考。
 
 ### 前端
 
@@ -118,6 +123,21 @@ npm run dev
 ```
 
 Vite 配置了 proxy，开发时 `/api` 和 `/ws` 请求自动转发到 `localhost:3000`。
+
+如果前后端分开部署，可通过 `frontend/.env.example` 中的 `VITE_WS_URL` 指定 WebSocket 地址。
+
+### 一键验证
+
+```bash
+npm run verify
+```
+
+该命令会依次运行：
+
+1. 后端测试：`cargo test --offline`
+2. 前端类型检查：`npm --prefix frontend run typecheck`
+3. 前端生产构建：`npm --prefix frontend run build`
+4. 后端 release 构建：`cargo build --release --offline`
 
 ---
 
@@ -165,6 +185,9 @@ Vite 配置了 proxy，开发时 `/api` 和 `/ws` 请求自动转发到 `localho
 | `/api/puzzles` | GET | 获取所有习题 |
 | `/api/puzzles/<id>` | GET | 获取单个习题 |
 | `/api/progress` | GET/POST | 学习进度查询/保存 |
+| `/api/replays` | GET | 获取服务端复盘摘要列表 |
+| `/api/replays/{id}` | GET | 获取指定服务端复盘 |
+| `/api/replays/{id}` | DELETE | 删除指定服务端复盘 |
 | `/api/user/register` | POST | 用户注册 |
 | `/api/user/login` | POST | 用户登录 |
 
@@ -192,13 +215,18 @@ Vite 配置了 proxy，开发时 `/api` 和 `/ws` 请求自动转发到 `localho
 
 ## 学习模式
 
-内置 5 章教学内容 + 配套习题：
+内置 10 章教学内容 + 配套习题：
 
 1. **基础规则** — 棋盘、胜负、禁手
 2. **基本棋型** — 活四、冲四、活三、眠三
 3. **进攻策略** — 连攻、做棋、VCF
 4. **防守策略** — 挡四、挡三、防守时机
 5. **组合战术** — 弃子、双线、全局意识
+6. **开局布局** — 天元、星位、均衡展开
+7. **中盘攻防** — 先手、转换、反击
+8. **终盘计算** — 胜负读秒、连续威胁
+9. **禁手专题** — 双三、双四、长连辨析
+10. **实战复盘** — 从历史对局中回看关键点
 
 每章包含若干习题（Puzzle），用户在缩小棋盘上完成特定局面。
 
@@ -206,7 +234,7 @@ Vite 配置了 proxy，开发时 `/api` 和 `/ws` 请求自动转发到 `localho
 
 ## 设计规范
 
-- **后端**: Rust + Tokio + WebSocket + Actix（或 Axum），无 unsafe
+- **后端**: Rust + Tokio + Axum + WebSocket，无 unsafe
 - **前端**: Vue 3 + TypeScript + Canvas 2D + Pinia
 - **AI**: Minimax + Alpha-Beta + VCF + TT + 候选点剪枝
 - **通信**: WebSocket JSON 二进制协议
