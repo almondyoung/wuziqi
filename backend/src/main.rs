@@ -1,5 +1,6 @@
 use axum::{
     extract::ws::{WebSocket, WebSocketUpgrade},
+    http::{HeaderValue, Method},
     response::IntoResponse,
     routing::get,
     Router,
@@ -7,6 +8,10 @@ use axum::{
 use std::sync::Arc;
 use std::sync::Mutex;
 use tokio::sync::RwLock;
+use tower_http::{
+    cors::{AllowOrigin, Any, CorsLayer},
+    trace::TraceLayer,
+};
 use wuziqi_backend::api::replay::Replay;
 use wuziqi_backend::api::replay::ReplayStore;
 use wuziqi_backend::api::replay::{delete_replay, get_replay, list_replays};
@@ -20,7 +25,8 @@ use wuziqi_backend::AppState;
 async fn main() {
     env_logger::init();
     log::info!("🚀 五子棋后端启动中...");
-    let config = AppConfig::from_env();
+    let config = AppConfig::from_env()
+        .unwrap_or_else(|err| panic!("failed to load application config: {}", err));
 
     let state = Arc::new(AppState {
         rooms: RwLock::new(RoomManager::new()),
@@ -39,6 +45,8 @@ async fn main() {
         .route("/health", get(health))
         .route("/api/replays", get(list_replays))
         .route("/api/replays/{id}", get(get_replay).delete(delete_replay))
+        .layer(TraceLayer::new_for_http())
+        .layer(cors_layer(&config))
         .with_state(state);
 
     let bind_addr = format!("{}:{}", config.server_host, config.server_port);
@@ -47,8 +55,56 @@ async fn main() {
         .unwrap_or_else(|err| panic!("failed to bind {}: {}", bind_addr, err));
     log::info!("✅ 服务器运行在 http://{}", bind_addr);
     axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
         .await
         .unwrap_or_else(|err| panic!("server error: {}", err));
+}
+
+fn cors_layer(config: &AppConfig) -> CorsLayer {
+    let layer = CorsLayer::new()
+        .allow_methods([Method::GET, Method::POST, Method::DELETE, Method::OPTIONS])
+        .allow_headers(Any);
+
+    if config.allowed_origins.iter().any(|origin| origin == "*") {
+        return layer.allow_origin(Any);
+    }
+
+    let origins = config
+        .allowed_origins
+        .iter()
+        .map(|origin| {
+            HeaderValue::from_str(origin)
+                .unwrap_or_else(|err| panic!("invalid ALLOWED_ORIGINS value `{}`: {}", origin, err))
+        })
+        .collect::<Vec<_>>();
+
+    layer.allow_origin(AllowOrigin::list(origins))
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        tokio::signal::ctrl_c()
+            .await
+            .expect("failed to install Ctrl-C handler");
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("failed to install SIGTERM handler")
+            .recv()
+            .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+
+    log::info!("shutdown signal received");
 }
 
 /// WebSocket 升级处理器
