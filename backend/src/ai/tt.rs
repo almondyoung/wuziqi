@@ -1,6 +1,6 @@
-use rand::Rng;
 use crate::game::board::BOARD_SIZE;
 use crate::game::stone::Stone;
+use rand::Rng;
 
 /// Zobrist Hashing 置换表
 /// 每个位置 × 每种棋子颜色（空/黑/白）对应一个随机数
@@ -15,9 +15,9 @@ impl ZobristTable {
     pub fn new() -> Self {
         let mut rng = rand::thread_rng();
         let mut table = [[0u64; 3]; BOARD_SIZE * BOARD_SIZE];
-        for i in 0..(BOARD_SIZE * BOARD_SIZE) {
-            for j in 0..3 {
-                table[i][j] = rng.gen::<u64>();
+        for row in &mut table {
+            for cell in row {
+                *cell = rng.gen::<u64>();
             }
         }
         ZobristTable { table }
@@ -58,6 +58,12 @@ impl ZobristTable {
         let old_z = self.table[idx][old_stone as usize];
         let new_z = self.table[idx][new_stone as usize];
         old_hash ^ old_z ^ new_z
+    }
+}
+
+impl Default for ZobristTable {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -104,9 +110,9 @@ impl TranspositionTable {
     /// 查找条目
     pub fn get(&self, hash: u64) -> Option<&TTEntry> {
         let idx = (hash & self.mask) as usize;
-        self.entries[idx].as_ref().and_then(|e| {
-            if e.hash == hash { Some(e) } else { None }
-        })
+        self.entries[idx]
+            .as_ref()
+            .and_then(|e| if e.hash == hash { Some(e) } else { None })
     }
 
     /// 插入条目

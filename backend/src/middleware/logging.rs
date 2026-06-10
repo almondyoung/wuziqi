@@ -6,3 +6,9 @@ impl LoggingMiddleware {
         LoggingMiddleware
     }
 }
+
+impl Default for LoggingMiddleware {
+    fn default() -> Self {
+        Self::new()
+    }
+}

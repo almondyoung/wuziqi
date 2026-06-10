@@ -1,10 +1,10 @@
-use std::collections::HashMap;
-use uuid::Uuid;
+use crate::ai::ai_engine::AIEngine;
 use crate::game::game_state::GameState;
 use crate::game::stone::Stone;
-use crate::ai::ai_engine::AIEngine;
-use crate::ws::protocol::{ServerMessage, RoomRules};
+use crate::ws::protocol::{RoomRules, ServerMessage};
+use std::collections::HashMap;
 use tokio::sync::mpsc::UnboundedSender;
+use uuid::Uuid;
 
 /// 玩家会话
 #[derive(Debug, Clone)]
@@ -36,7 +36,11 @@ impl Room {
             game,
             players: HashMap::new(),
             ai_enabled,
-            ai_engine: if ai_enabled { Some(AIEngine::new()) } else { None },
+            ai_engine: if ai_enabled {
+                Some(AIEngine::new())
+            } else {
+                None
+            },
             pending_undo: None,
             created_at: chrono::Utc::now(),
         }
@@ -49,14 +53,21 @@ impl Room {
         } else {
             Stone::White
         };
-        self.players.insert(player_id, PlayerSession { player_id, stone, tx });
-        
+        self.players.insert(
+            player_id,
+            PlayerSession {
+                player_id,
+                stone,
+                tx,
+            },
+        );
+
         if stone == Stone::Black {
             self.game.black_player = Some(player_id);
         } else {
             self.game.white_player = Some(player_id);
         }
-        
+
         stone
     }
 
@@ -88,7 +99,7 @@ impl Room {
     /// 开始游戏（两名玩家到齐或 PVE 单人）
     pub fn start(&mut self) {
         self.game.start_game(self.ai_enabled);
-        
+
         // 广播游戏开始消息给所有玩家
         for player in self.players.values() {
             let rules = RoomRules {
@@ -151,5 +162,11 @@ impl RoomManager {
 
     pub fn remove_room(&mut self, id: &Uuid) {
         self.rooms.remove(id);
+    }
+}
+
+impl Default for RoomManager {
+    fn default() -> Self {
+        Self::new()
     }
 }

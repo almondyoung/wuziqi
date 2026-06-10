@@ -1,13 +1,15 @@
-use std::sync::Arc;
-use uuid::Uuid;
-use crate::AppState;
-use crate::game::stone::Stone;
-use crate::game::game_state::GamePhase;
-use crate::game::rules::MoveResult;
-use crate::ws::protocol::{ClientMessage, ServerMessage, RoomRules, GameOverReason, MoveRecord as MoveRecordMsg};
 use crate::ai::ai_engine::{AIEngine, Difficulty};
 use crate::api::replay::Replay;
+use crate::game::game_state::GamePhase;
+use crate::game::rules::MoveResult;
+use crate::game::stone::Stone;
+use crate::ws::protocol::{
+    ClientMessage, GameOverReason, MoveRecord as MoveRecordMsg, RoomRules, ServerMessage,
+};
+use crate::AppState;
+use std::sync::Arc;
 use tokio::sync::mpsc::UnboundedSender;
+use uuid::Uuid;
 
 /// 处理 WebSocket 消息，并返回发回当前连接的响应消息（若有）
 pub async fn handle_ws_message(
@@ -18,27 +20,32 @@ pub async fn handle_ws_message(
     tx: &UnboundedSender<ServerMessage>,
 ) -> Option<ServerMessage> {
     match msg {
-        ClientMessage::CreateRoom { ai_enabled, difficulty } => {
+        ClientMessage::CreateRoom {
+            ai_enabled,
+            difficulty,
+        } => {
             let mut rooms = state.rooms.write().await;
             let room_id = rooms.create_room(ai_enabled);
             let room = match rooms.get_room_mut(&room_id) {
                 Some(room) => room,
-                None => return Some(ServerMessage::Error {
-                    code: "ROOM_CREATE_FAILED".to_string(),
-                    message: "房间创建失败".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "ROOM_CREATE_FAILED".to_string(),
+                        message: "房间创建失败".to_string(),
+                    })
+                }
             };
-            
+
             // 设置难度
             let level = difficulty.unwrap_or(2); // 默认中等
             room.game.set_difficulty(level);
-            
+
             let player_id = Uuid::new_v4();
             let stone = room.add_player(player_id, tx.clone());
-            
+
             *current_player_id = Some(player_id);
             *current_room_id = Some(room_id);
-            
+
             if !ai_enabled {
                 // PVP 模式：等待第二个玩家
                 Some(ServerMessage::RoomJoined {
@@ -100,14 +107,22 @@ pub async fn handle_ws_message(
 
             let player_id = Uuid::new_v4();
             let stone = room.add_player(player_id, tx.clone());
-            
+
             *current_player_id = Some(player_id);
             *current_room_id = Some(room_uuid);
 
             // 获取对手的名字
-            let opponent_name = room.players.iter()
+            let opponent_name = room
+                .players
+                .iter()
                 .find(|(&pid, _)| pid != player_id)
-                .map(|(_, sess)| if sess.stone == Stone::Black { "黑方玩家" } else { "白方玩家" })
+                .map(|(_, sess)| {
+                    if sess.stone == Stone::Black {
+                        "黑方玩家"
+                    } else {
+                        "白方玩家"
+                    }
+                })
                 .unwrap_or("对手")
                 .to_string();
 
@@ -134,35 +149,43 @@ pub async fn handle_ws_message(
         ClientMessage::PlaceStone { r, c } => {
             let room_id = match *current_room_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
             let player_id = match *current_player_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
 
             let ai_job = {
                 let mut rooms = state.rooms.write().await;
                 let room = match rooms.get_room_mut(&room_id) {
                     Some(r) => r,
-                    None => return Some(ServerMessage::Error {
-                        code: "ROOM_NOT_FOUND".to_string(),
-                        message: "房间不存在".to_string(),
-                    }),
+                    None => {
+                        return Some(ServerMessage::Error {
+                            code: "ROOM_NOT_FOUND".to_string(),
+                            message: "房间不存在".to_string(),
+                        })
+                    }
                 };
 
                 let player_stone = match room.players.get(&player_id) {
                     Some(p) => p.stone,
-                    None => return Some(ServerMessage::Error {
-                        code: "NOT_IN_ROOM".to_string(),
-                        message: "您不在该房间内".to_string(),
-                    }),
+                    None => {
+                        return Some(ServerMessage::Error {
+                            code: "NOT_IN_ROOM".to_string(),
+                            message: "您不在该房间内".to_string(),
+                        })
+                    }
                 };
 
                 if room.game.current_turn != player_stone || room.game.phase != GamePhase::Playing {
@@ -201,12 +224,17 @@ pub async fn handle_ws_message(
                                 MoveResult::Draw => GameOverReason::Draw,
                                 _ => GameOverReason::FiveInARow,
                             };
-                            let moves: Vec<MoveRecordMsg> = room.game.move_history.iter().map(|m| MoveRecordMsg {
-                                r: m.r,
-                                c: m.c,
-                                stone: m.stone,
-                                move_no: m.move_no,
-                            }).collect();
+                            let moves: Vec<MoveRecordMsg> = room
+                                .game
+                                .move_history
+                                .iter()
+                                .map(|m| MoveRecordMsg {
+                                    r: m.r,
+                                    c: m.c,
+                                    stone: m.stone,
+                                    move_no: m.move_no,
+                                })
+                                .collect();
                             save_replay(
                                 state,
                                 room.id.to_string(),
@@ -237,9 +265,7 @@ pub async fn handle_ws_message(
                 }
             };
 
-            let Some((board, expected_move_count, difficulty)) = ai_job else {
-                return None;
-            };
+            let (board, expected_move_count, difficulty) = ai_job?;
 
             let ai_move = tokio::task::spawn_blocking(move || {
                 let mut ai = AIEngine::new();
@@ -249,9 +275,7 @@ pub async fn handle_ws_message(
             .ok()
             .flatten();
 
-            let Some((ai_r, ai_c)) = ai_move else {
-                return None;
-            };
+            let (ai_r, ai_c) = ai_move?;
 
             let mut rooms = state.rooms.write().await;
             let room = match rooms.get_room_mut(&room_id) {
@@ -283,12 +307,17 @@ pub async fn handle_ws_message(
                             MoveResult::Draw => GameOverReason::Draw,
                             _ => GameOverReason::FiveInARow,
                         };
-                        let moves: Vec<MoveRecordMsg> = room.game.move_history.iter().map(|m| MoveRecordMsg {
-                            r: m.r,
-                            c: m.c,
-                            stone: m.stone,
-                            move_no: m.move_no,
-                        }).collect();
+                        let moves: Vec<MoveRecordMsg> = room
+                            .game
+                            .move_history
+                            .iter()
+                            .map(|m| MoveRecordMsg {
+                                r: m.r,
+                                c: m.c,
+                                stone: m.stone,
+                                move_no: m.move_no,
+                            })
+                            .collect();
                         save_replay(
                             state,
                             room.id.to_string(),
@@ -313,26 +342,32 @@ pub async fn handle_ws_message(
         ClientMessage::Undo => {
             let room_id = match *current_room_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
             let player_id = match *current_player_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
 
             let mut rooms = state.rooms.write().await;
             let room = match rooms.get_room_mut(&room_id) {
                 Some(r) => r,
-                None => return Some(ServerMessage::Error {
-                    code: "ROOM_NOT_FOUND".to_string(),
-                    message: "房间不存在".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "ROOM_NOT_FOUND".to_string(),
+                        message: "房间不存在".to_string(),
+                    })
+                }
             };
 
             if room.game.phase != GamePhase::Playing {
@@ -351,10 +386,12 @@ pub async fn handle_ws_message(
 
             let player_stone = match room.players.get(&player_id) {
                 Some(p) => p.stone,
-                None => return Some(ServerMessage::Error {
-                    code: "NOT_IN_ROOM".to_string(),
-                    message: "您不在该房间内".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NOT_IN_ROOM".to_string(),
+                        message: "您不在该房间内".to_string(),
+                    })
+                }
             };
 
             if room.ai_enabled {
@@ -401,9 +438,12 @@ pub async fn handle_ws_message(
             };
             let opponent_id = opponent.player_id;
             room.pending_undo = Some(player_id);
-            room.send_to(opponent_id, &ServerMessage::UndoRequested {
-                requester: player_id.to_string(),
-            });
+            room.send_to(
+                opponent_id,
+                &ServerMessage::UndoRequested {
+                    requester: player_id.to_string(),
+                },
+            );
 
             None
         }
@@ -411,26 +451,32 @@ pub async fn handle_ws_message(
         ClientMessage::UndoResponse { accepted } => {
             let room_id = match *current_room_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
             let responder_id = match *current_player_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
 
             let mut rooms = state.rooms.write().await;
             let room = match rooms.get_room_mut(&room_id) {
                 Some(r) => r,
-                None => return Some(ServerMessage::Error {
-                    code: "ROOM_NOT_FOUND".to_string(),
-                    message: "房间不存在".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "ROOM_NOT_FOUND".to_string(),
+                        message: "房间不存在".to_string(),
+                    })
+                }
             };
 
             let Some(requester_id) = room.pending_undo else {
@@ -449,17 +495,23 @@ pub async fn handle_ws_message(
 
             if !accepted {
                 room.pending_undo = None;
-                room.send_to(requester_id, &ServerMessage::UndoRejected {
-                    reason: "对方拒绝了悔棋请求".to_string(),
-                });
+                room.send_to(
+                    requester_id,
+                    &ServerMessage::UndoRejected {
+                        reason: "对方拒绝了悔棋请求".to_string(),
+                    },
+                );
                 return None;
             }
 
             if room.game.phase != GamePhase::Playing || room.game.move_count == 0 {
                 room.pending_undo = None;
-                room.send_to(requester_id, &ServerMessage::UndoRejected {
-                    reason: "当前局面无法悔棋".to_string(),
-                });
+                room.send_to(
+                    requester_id,
+                    &ServerMessage::UndoRejected {
+                        reason: "当前局面无法悔棋".to_string(),
+                    },
+                );
                 return None;
             }
 
@@ -474,9 +526,12 @@ pub async fn handle_ws_message(
             if let Some(last_move) = room.game.move_history.last() {
                 if last_move.stone != requester_stone {
                     room.pending_undo = None;
-                    room.send_to(requester_id, &ServerMessage::UndoRejected {
-                        reason: "局面已变化，悔棋请求失效".to_string(),
-                    });
+                    room.send_to(
+                        requester_id,
+                        &ServerMessage::UndoRejected {
+                            reason: "局面已变化，悔棋请求失效".to_string(),
+                        },
+                    );
                     return None;
                 }
             }
@@ -491,46 +546,59 @@ pub async fn handle_ws_message(
         ClientMessage::Surrender => {
             let room_id = match *current_room_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
             let player_id = match *current_player_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
 
             let mut rooms = state.rooms.write().await;
             let room = match rooms.get_room_mut(&room_id) {
                 Some(r) => r,
-                None => return Some(ServerMessage::Error {
-                    code: "ROOM_NOT_FOUND".to_string(),
-                    message: "房间不存在".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "ROOM_NOT_FOUND".to_string(),
+                        message: "房间不存在".to_string(),
+                    })
+                }
             };
 
             let player_stone = match room.players.get(&player_id) {
                 Some(p) => p.stone,
-                None => return Some(ServerMessage::Error {
-                    code: "NOT_IN_ROOM".to_string(),
-                    message: "您不在该房间内".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NOT_IN_ROOM".to_string(),
+                        message: "您不在该房间内".to_string(),
+                    })
+                }
             };
 
             let winner_stone = player_stone.opponent();
             room.game.phase = GamePhase::Finished;
             room.game.winner = Some(winner_stone);
 
-            let moves: Vec<MoveRecordMsg> = room.game.move_history.iter().map(|m| MoveRecordMsg {
-                r: m.r,
-                c: m.c,
-                stone: m.stone,
-                move_no: m.move_no,
-            }).collect();
+            let moves: Vec<MoveRecordMsg> = room
+                .game
+                .move_history
+                .iter()
+                .map(|m| MoveRecordMsg {
+                    r: m.r,
+                    c: m.c,
+                    stone: m.stone,
+                    move_no: m.move_no,
+                })
+                .collect();
             save_replay(
                 state,
                 room.id.to_string(),
@@ -551,26 +619,31 @@ pub async fn handle_ws_message(
         ClientMessage::Chat { text } => {
             let room_id = match *current_room_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::ChatMessage {
-                    from: "系统".to_string(),
-                    text: text.clone(),
-                }),
+                None => {
+                    return Some(ServerMessage::ChatMessage {
+                        from: "系统".to_string(),
+                        text: text.clone(),
+                    })
+                }
             };
             let player_id = match *current_player_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::ChatMessage {
-                    from: "系统".to_string(),
-                    text: text.clone(),
-                }),
+                None => {
+                    return Some(ServerMessage::ChatMessage {
+                        from: "系统".to_string(),
+                        text: text.clone(),
+                    })
+                }
             };
 
             let rooms = state.rooms.read().await;
             if let Some(room) = rooms.get_room(&room_id) {
-                let from_name = if room.players.get(&player_id).map(|p| p.stone) == Some(Stone::Black) {
-                    "黑方玩家".to_string()
-                } else {
-                    "白方玩家".to_string()
-                };
+                let from_name =
+                    if room.players.get(&player_id).map(|p| p.stone) == Some(Stone::Black) {
+                        "黑方玩家".to_string()
+                    } else {
+                        "白方玩家".to_string()
+                    };
                 room.broadcast(&ServerMessage::ChatMessage {
                     from: from_name,
                     text: text.clone(),
@@ -582,29 +655,39 @@ pub async fn handle_ws_message(
         ClientMessage::RequestHint => {
             let room_id = match *current_room_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
             let player_id = match *current_player_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
 
             let mut rooms = state.rooms.write().await;
             let room = match rooms.get_room_mut(&room_id) {
                 Some(r) => r,
-                None => return Some(ServerMessage::Error {
-                    code: "ROOM_NOT_FOUND".to_string(),
-                    message: "房间不存在".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "ROOM_NOT_FOUND".to_string(),
+                        message: "房间不存在".to_string(),
+                    })
+                }
             };
 
-            let player_stone = room.players.get(&player_id).map(|p| p.stone).unwrap_or(Stone::Black);
+            let player_stone = room
+                .players
+                .get(&player_id)
+                .map(|p| p.stone)
+                .unwrap_or(Stone::Black);
 
             // 复用房间的 AI 引擎（保持 TT 状态），若不存在则临时创建
             if room.ai_engine.is_none() {
@@ -642,10 +725,12 @@ pub async fn handle_ws_message(
         ClientMessage::SetDifficulty { level } => {
             let room_id = match *current_room_id {
                 Some(id) => id,
-                None => return Some(ServerMessage::Error {
-                    code: "NEED_SESSION".to_string(),
-                    message: "需要先创建或加入房间".to_string(),
-                }),
+                None => {
+                    return Some(ServerMessage::Error {
+                        code: "NEED_SESSION".to_string(),
+                        message: "需要先创建或加入房间".to_string(),
+                    })
+                }
             };
 
             let mut rooms = state.rooms.write().await;
@@ -655,19 +740,19 @@ pub async fn handle_ws_message(
             None
         }
 
-        ClientMessage::GetProgress => {
-            Some(ServerMessage::ProgressData {
-                chapters: Vec::new(),
-            })
-        }
+        ClientMessage::GetProgress => Some(ServerMessage::ProgressData {
+            chapters: Vec::new(),
+        }),
 
         ClientMessage::GetReplay { replay_id } => {
             let replays = match state.replays.lock() {
                 Ok(store) => store,
-                Err(_) => return Some(ServerMessage::Error {
-                    code: "REPLAY_STORE_UNAVAILABLE".to_string(),
-                    message: "棋谱存储暂不可用".to_string(),
-                }),
+                Err(_) => {
+                    return Some(ServerMessage::Error {
+                        code: "REPLAY_STORE_UNAVAILABLE".to_string(),
+                        message: "棋谱存储暂不可用".to_string(),
+                    })
+                }
             };
 
             match replays.get(&replay_id) {
@@ -684,9 +769,7 @@ pub async fn handle_ws_message(
             }
         }
 
-        ClientMessage::Ping => {
-            Some(ServerMessage::Pong)
-        }
+        ClientMessage::Ping => Some(ServerMessage::Pong),
     }
 }
 

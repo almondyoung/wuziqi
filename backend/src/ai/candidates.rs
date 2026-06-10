@@ -1,6 +1,7 @@
 use crate::game::board::{Board, BOARD_SIZE};
 use crate::game::pattern::PatternLib;
 use crate::game::stone::Stone;
+use std::cmp::Reverse;
 
 /// 候选落子点
 #[derive(Debug, Clone, Copy)]
@@ -29,10 +30,14 @@ impl CandidateGenerator {
                     let c_i32 = c as i32;
                     for dr in -2..=2 {
                         for dc in -2..=2 {
-                            if dr == 0 && dc == 0 { continue; }
+                            if dr == 0 && dc == 0 {
+                                continue;
+                            }
                             let nr = r_i32 + dr;
                             let nc = c_i32 + dc;
-                            if Board::is_in_bounds(nr, nc) && board.is_empty(nr as usize, nc as usize) {
+                            if Board::is_in_bounds(nr, nc)
+                                && board.is_empty(nr as usize, nc as usize)
+                            {
                                 candidates_set.insert((nr as usize, nc as usize));
                             }
                         }
@@ -42,7 +47,11 @@ impl CandidateGenerator {
         }
 
         if !has_stone {
-            return vec![Candidate { r: 7, c: 7, score: 0 }];
+            return vec![Candidate {
+                r: 7,
+                c: 7,
+                score: 0,
+            }];
         }
 
         candidates_set
@@ -66,7 +75,7 @@ impl CandidateGenerator {
             })
             .collect();
 
-        scored.sort_by(|a, b| b.score.cmp(&a.score));
+        scored.sort_by_key(|candidate| Reverse(candidate.score));
         scored
     }
 

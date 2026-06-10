@@ -1,10 +1,10 @@
+use crate::ai::candidates::CandidateGenerator;
+use crate::ai::minimax::Minimax;
+use crate::ai::tt::{TranspositionTable, ZobristTable};
+use crate::ai::vcf::VCFSearch;
 use crate::game::board::Board;
 use crate::game::rules::RuleEngine;
 use crate::game::stone::Stone;
-use crate::ai::candidates::CandidateGenerator;
-use crate::ai::minimax::Minimax;
-use crate::ai::vcf::VCFSearch;
-use crate::ai::tt::{TranspositionTable, ZobristTable};
 
 /// AI 难度
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +49,8 @@ impl AIEngine {
         ai_stone: Stone,
         difficulty: Difficulty,
     ) -> Option<(usize, usize)> {
-        let depth = DEPTH_MAP.iter()
+        let depth = DEPTH_MAP
+            .iter()
             .find(|(d, _)| *d == difficulty)
             .map(|(_, d)| *d)
             .unwrap_or(3);
@@ -99,7 +100,9 @@ impl AIEngine {
         for c in &sorted {
             let new_board = board.set(c.r, c.c, ai_stone);
             // 增量更新哈希值：放置 AI 棋子
-            let new_hash = self.ztable.update_hash(root_hash, c.r, c.c, Stone::Empty, ai_stone);
+            let new_hash = self
+                .ztable
+                .update_hash(root_hash, c.r, c.c, Stone::Empty, ai_stone);
 
             let val = Minimax::search(
                 &new_board,
@@ -120,5 +123,11 @@ impl AIEngine {
         }
 
         best_move
+    }
+}
+
+impl Default for AIEngine {
+    fn default() -> Self {
+        Self::new()
     }
 }

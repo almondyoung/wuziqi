@@ -1,9 +1,9 @@
+use crate::ai::candidates::CandidateGenerator;
+use crate::ai::evaluate::Evaluator;
+use crate::ai::tt::{TTEntry, TTNodeType, TranspositionTable};
 use crate::game::board::Board;
 use crate::game::rules::RuleEngine;
 use crate::game::stone::Stone;
-use crate::ai::candidates::CandidateGenerator;
-use crate::ai::evaluate::Evaluator;
-use crate::ai::tt::{TranspositionTable, TTEntry, TTNodeType};
 
 /// Minimax + Alpha-Beta 剪枝 + 置换表搜索
 pub struct Minimax;
@@ -12,6 +12,7 @@ impl Minimax {
     /// 搜索最佳值
     /// depth: 剩余搜索深度
     /// is_maximizing: true = AI方（最大化），false = 对手方（最小化）
+    #[allow(clippy::too_many_arguments)]
     pub fn search(
         board: &Board,
         depth: u8,
@@ -66,27 +67,43 @@ impl Minimax {
                 // 立即获胜
                 if RuleEngine::check_win(&new_board, c.r, c.c, current_stone) {
                     let val = 100_000 + (depth as i32) * 10; // 越快赢分越高
-                    // 存储到置换表
-                    tt.set(tt_key, TTEntry {
-                        hash: tt_key,
-                        depth,
-                        value: val,
-                        best_r: Some(c.r),
-                        best_c: Some(c.c),
-                        node_type: TTNodeType::Exact,
-                    });
+                                                             // 存储到置换表
+                    tt.set(
+                        tt_key,
+                        TTEntry {
+                            hash: tt_key,
+                            depth,
+                            value: val,
+                            best_r: Some(c.r),
+                            best_c: Some(c.c),
+                            node_type: TTNodeType::Exact,
+                        },
+                    );
                     return val;
                 }
 
-                let next_zobrist = ztable.update_hash(zobrist, c.r, c.c, Stone::Empty, current_stone);
-                let val = Self::search(&new_board, depth - 1, alpha, beta, false, ai_stone, tt, next_zobrist, ztable);
+                let next_zobrist =
+                    ztable.update_hash(zobrist, c.r, c.c, Stone::Empty, current_stone);
+                let val = Self::search(
+                    &new_board,
+                    depth - 1,
+                    alpha,
+                    beta,
+                    false,
+                    ai_stone,
+                    tt,
+                    next_zobrist,
+                    ztable,
+                );
                 if val > max_val {
                     max_val = val;
                     best_r = Some(c.r);
                     best_c = Some(c.c);
                 }
                 alpha = alpha.max(val);
-                if beta <= alpha { break; }
+                if beta <= alpha {
+                    break;
+                }
             }
             result = max_val;
         } else {
@@ -96,43 +113,66 @@ impl Minimax {
 
                 if RuleEngine::check_win(&new_board, c.r, c.c, current_stone) {
                     let val = -(100_000 + (depth as i32) * 10);
-                    tt.set(tt_key, TTEntry {
-                        hash: tt_key,
-                        depth,
-                        value: val,
-                        best_r: Some(c.r),
-                        best_c: Some(c.c),
-                        node_type: TTNodeType::Exact,
-                    });
+                    tt.set(
+                        tt_key,
+                        TTEntry {
+                            hash: tt_key,
+                            depth,
+                            value: val,
+                            best_r: Some(c.r),
+                            best_c: Some(c.c),
+                            node_type: TTNodeType::Exact,
+                        },
+                    );
                     return val;
                 }
 
-                let next_zobrist = ztable.update_hash(zobrist, c.r, c.c, Stone::Empty, current_stone);
-                let val = Self::search(&new_board, depth - 1, alpha, beta, true, ai_stone, tt, next_zobrist, ztable);
+                let next_zobrist =
+                    ztable.update_hash(zobrist, c.r, c.c, Stone::Empty, current_stone);
+                let val = Self::search(
+                    &new_board,
+                    depth - 1,
+                    alpha,
+                    beta,
+                    true,
+                    ai_stone,
+                    tt,
+                    next_zobrist,
+                    ztable,
+                );
                 if val < min_val {
                     min_val = val;
                     best_r = Some(c.r);
                     best_c = Some(c.c);
                 }
                 beta = beta.min(val);
-                if beta <= alpha { break; }
+                if beta <= alpha {
+                    break;
+                }
             }
             result = min_val;
         }
 
         // 存储到置换表
-        let node_type = if result <= alpha { TTNodeType::UpperBound }
-            else if result >= beta { TTNodeType::LowerBound }
-            else { TTNodeType::Exact };
+        let node_type = if result <= alpha {
+            TTNodeType::UpperBound
+        } else if result >= beta {
+            TTNodeType::LowerBound
+        } else {
+            TTNodeType::Exact
+        };
 
-        tt.set(tt_key, TTEntry {
-            hash: tt_key,
-            depth,
-            value: result,
-            best_r,
-            best_c,
-            node_type,
-        });
+        tt.set(
+            tt_key,
+            TTEntry {
+                hash: tt_key,
+                depth,
+                value: result,
+                best_r,
+                best_c,
+                node_type,
+            },
+        );
 
         result
     }
