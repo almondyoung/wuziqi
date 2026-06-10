@@ -6,6 +6,11 @@ import type {
 } from '@/types';
 import { BOARD_SIZE, opponent } from '@/types';
 
+interface StoredReplay {
+  moveCount: number;
+  moveHistory: MoveRecord[];
+}
+
 /// 游戏状态 Store
 export const useGameStore = defineStore('game', () => {
   // ========== 核心状态 ==========
@@ -115,7 +120,7 @@ export const useGameStore = defineStore('game', () => {
 
       if (newReplay.moveCount === 0) return;
 
-      const isDuplicate = replays.some((r: any) => 
+      const isDuplicate = replays.some((r: StoredReplay) => 
         r.moveCount === newReplay.moveCount && 
         JSON.stringify(r.moveHistory) === JSON.stringify(newReplay.moveHistory)
       );

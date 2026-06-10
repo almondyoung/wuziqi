@@ -54,7 +54,7 @@
 import { ref, onMounted, watch } from 'vue';
 import { useLearningStore } from '@/stores/learning';
 import { useCanvasRenderer } from '@/composables/useCanvasRenderer';
-import { BOARD_SIZE } from '@/types';
+import { BOARD_SIZE, Stone } from '@/types';
 
 const store = useLearningStore();
 const puzzleCanvas = ref<HTMLCanvasElement | null>(null);
@@ -101,14 +101,14 @@ function renderPuzzle() {
   const puzzle = store.currentPuzzle;
   if (!puzzle || !puzzleCanvas.value) return;
 
-  const board: number[][] = Array.from(
+  const board: Stone[][] = Array.from(
     { length: BOARD_SIZE },
-    () => Array.from({ length: BOARD_SIZE }, () => 0),
+    () => Array.from({ length: BOARD_SIZE }, () => Stone.Empty),
   );
   for (const s of puzzle.setup) {
     board[s.r][s.c] = s.stone;
   }
-  render(board as any);
+  render(board);
 }
 
 function handlePuzzleClick(event: MouseEvent) {

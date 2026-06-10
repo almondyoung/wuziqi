@@ -214,7 +214,7 @@ const REPLAY_THEME = {
   hintColor: '#ffd93d',
 };
 
-let renderer: any = null;
+let renderer: ReturnType<typeof useCanvasRenderer> | null = null;
 let playIntervalTimer: ReturnType<typeof setInterval> | null = null;
 
 // 从 localStorage 加载所有保存的复盘

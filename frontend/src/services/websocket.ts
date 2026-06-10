@@ -241,13 +241,13 @@ export function useWebSocket() {
         break;
       }
       case WsMsgType.UndoApplied: {
-        const rawSnap = msg.snapshot as any;
+        const rawSnap = msg.snapshot as Record<string, unknown> | undefined;
         if (rawSnap) {
           const snapshot: BoardSnapshot = {
             board: toBoard(rawSnap.board),
             currentTurn: toStone(rawSnap.current_turn),
             phase: toPhase(rawSnap.phase),
-            moveCount: rawSnap.move_count,
+            moveCount: Number(rawSnap.move_count),
             winner: rawSnap.winner == null ? null : toStone(rawSnap.winner),
             forbiddenMove: toForbidden(rawSnap.forbidden_move),
           };
