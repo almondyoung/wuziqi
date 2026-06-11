@@ -109,6 +109,7 @@ cargo run
 | `PORT` | `3000` | 监听端口 |
 | `ALLOWED_ORIGINS` | `*` | CORS 允许来源，多个来源用逗号分隔 |
 | `REPLAY_STORE_PATH` | `data/replays.json` | 服务端权威复盘持久化文件 |
+| `REPLAY_STORE_CAPACITY` | `1000` | 服务端最多保留的复盘数量 |
 | `DATABASE_URL` | `postgres://localhost/wuziqi` | PostgreSQL 连接串（当前非必需） |
 | `JWT_SECRET` | 开发默认值 | JWT 密钥，生产环境必须覆盖 |
 
@@ -186,14 +187,11 @@ npm run verify
 | 端点 | 方法 | 说明 |
 |------|------|------|
 | `/health` | GET | JSON 健康检查，返回版本、房间数、复盘数 |
-| `/api/puzzles` | GET | 获取所有习题 |
-| `/api/puzzles/<id>` | GET | 获取单个习题 |
-| `/api/progress` | GET/POST | 学习进度查询/保存 |
 | `/api/replays` | GET | 获取服务端复盘摘要列表 |
 | `/api/replays/{id}` | GET | 获取指定服务端复盘 |
 | `/api/replays/{id}` | DELETE | 删除指定服务端复盘 |
-| `/api/user/register` | POST | 用户注册 |
-| `/api/user/login` | POST | 用户登录 |
+
+用户、习题和学习进度模块目前保留了后端数据结构/DAO 占位，尚未挂载为生产可用 HTTP 路由；前端学习内容仍使用本地静态数据。
 
 ---
 
