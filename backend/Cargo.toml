@@ -40,6 +40,7 @@ dotenvy = "0.15"
 
 [dev-dependencies]
 # Testing
+tower = { version = "0.5", features = ["util"] }
 
 [[bench]]
 name = "ai_bench"

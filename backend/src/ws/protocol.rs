@@ -1,50 +1,37 @@
-use serde::{Deserialize, Serialize};
-use crate::game::stone::Stone;
 use crate::game::game_state::GameSnapshot;
 use crate::game::rules::ForbiddenMove;
+use crate::game::stone::Stone;
+use serde::{Deserialize, Serialize};
 
 /// 客户端发送给服务器的消息
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum ClientMessage {
     /// 加入房间
-    JoinRoom {
-        room_id: String,
-    },
+    JoinRoom { room_id: String },
     /// 创建房间
     CreateRoom {
         ai_enabled: bool,
         difficulty: Option<u8>,
     },
     /// 落子
-    PlaceStone {
-        r: usize,
-        c: usize,
-    },
+    PlaceStone { r: usize, c: usize },
     /// 悔棋
     Undo,
     /// 回复对手悔棋请求
-    UndoResponse {
-        accepted: bool,
-    },
+    UndoResponse { accepted: bool },
     /// 投降
     Surrender,
     /// 聊天
-    Chat {
-        text: String,
-    },
+    Chat { text: String },
     /// 请求 AI 提示
     RequestHint,
     /// 设置 AI 难度
-    SetDifficulty {
-        level: u8,
-    },
+    SetDifficulty { level: u8 },
     /// 获取学习进度
     GetProgress,
     /// 获取棋谱
-    GetReplay {
-        replay_id: String,
-    },
+    GetReplay { replay_id: String },
     /// 心跳
     Ping,
 }
@@ -57,19 +44,14 @@ pub enum ServerMessage {
     RoomJoined {
         room_id: String,
         player_id: String,
-        player_index: u8,        // 0=黑, 1=白
+        player_index: u8, // 0=黑, 1=白
         opponent: Option<String>,
         rules: RoomRules,
     },
     /// 对手加入
-    OpponentJoined {
-        opponent: String,
-    },
+    OpponentJoined { opponent: String },
     /// 游戏开始
-    GameStart {
-        stone: Stone,
-        rules: RoomRules,
-    },
+    GameStart { stone: Stone, rules: RoomRules },
     /// 落子确认
     MoveConfirmed {
         r: usize,
@@ -89,38 +71,21 @@ pub enum ServerMessage {
         moves: Vec<MoveRecord>,
     },
     /// 悔棋成功
-    UndoApplied {
-        snapshot: GameSnapshot,
-    },
+    UndoApplied { snapshot: GameSnapshot },
     /// 对手请求悔棋
-    UndoRequested {
-        requester: String,
-    },
+    UndoRequested { requester: String },
     /// 悔棋被拒绝
-    UndoRejected {
-        reason: String,
-    },
+    UndoRejected { reason: String },
     /// AI 提示
-    HintResult {
-        r: usize,
-        c: usize,
-        reason: String,
-    },
+    HintResult { r: usize, c: usize, reason: String },
     /// 对手悔棋
-    OpponentUndo {
-        board: Vec<Vec<Stone>>,
-    },
+    OpponentUndo { board: Vec<Vec<Stone>> },
     /// 对手投降
     OpponentSurrendered,
     /// 聊天消息
-    ChatMessage {
-        from: String,
-        text: String,
-    },
+    ChatMessage { from: String, text: String },
     /// 学习进度
-    ProgressData {
-        chapters: Vec<ChapterProgress>,
-    },
+    ProgressData { chapters: Vec<ChapterProgress> },
     /// 棋谱数据
     ReplayData {
         moves: Vec<MoveRecord>,
@@ -129,10 +94,7 @@ pub enum ServerMessage {
         reason: GameOverReason,
     },
     /// 错误
-    Error {
-        code: String,
-        message: String,
-    },
+    Error { code: String, message: String },
     /// 心跳响应
     Pong,
 }

@@ -6,6 +6,7 @@ pub struct AppConfig {
     pub database_url: String,
     pub jwt_secret: String,
     pub replay_store_path: String,
+    pub replay_store_capacity: usize,
     pub allowed_origins: Vec<String>,
 }
 
@@ -13,6 +14,11 @@ pub struct AppConfig {
 pub enum ConfigError {
     #[error("invalid PORT value `{value}`: {source}")]
     InvalidPort {
+        value: String,
+        source: std::num::ParseIntError,
+    },
+    #[error("invalid REPLAY_STORE_CAPACITY value `{value}`: {source}")]
+    InvalidReplayStoreCapacity {
         value: String,
         source: std::num::ParseIntError,
     },
@@ -29,6 +35,8 @@ impl AppConfig {
             .map(|value| parse_csv(&value))
             .filter(|values| !values.is_empty())
             .unwrap_or_else(|| vec!["*".to_string()]);
+        let replay_store_capacity =
+            get("REPLAY_STORE_CAPACITY").unwrap_or_else(|| "1000".to_string());
 
         Ok(AppConfig {
             server_host: get("HOST").unwrap_or_else(|| "0.0.0.0".to_string()),
@@ -41,6 +49,12 @@ impl AppConfig {
             jwt_secret: get("JWT_SECRET").unwrap_or_else(|| "wuziqi_dev_secret_2026".to_string()),
             replay_store_path: get("REPLAY_STORE_PATH")
                 .unwrap_or_else(|| "data/replays.json".to_string()),
+            replay_store_capacity: replay_store_capacity.parse().map_err(|source| {
+                ConfigError::InvalidReplayStoreCapacity {
+                    value: replay_store_capacity,
+                    source,
+                }
+            })?,
             allowed_origins,
         })
     }
@@ -66,6 +80,7 @@ mod tests {
         assert_eq!(config.server_host, "0.0.0.0");
         assert_eq!(config.server_port, 3000);
         assert_eq!(config.replay_store_path, "data/replays.json");
+        assert_eq!(config.replay_store_capacity, 1000);
         assert_eq!(config.allowed_origins, vec!["*".to_string()]);
     }
 
@@ -97,5 +112,30 @@ mod tests {
         .unwrap_err();
 
         assert!(matches!(error, ConfigError::InvalidPort { .. }));
+    }
+
+    #[test]
+    fn config_parses_replay_store_capacity() {
+        let config = AppConfig::from_lookup(|key| match key {
+            "REPLAY_STORE_CAPACITY" => Some("42".to_string()),
+            _ => None,
+        })
+        .unwrap();
+
+        assert_eq!(config.replay_store_capacity, 42);
+    }
+
+    #[test]
+    fn config_rejects_invalid_replay_store_capacity() {
+        let error = AppConfig::from_lookup(|key| match key {
+            "REPLAY_STORE_CAPACITY" => Some("many".to_string()),
+            _ => None,
+        })
+        .unwrap_err();
+
+        assert!(matches!(
+            error,
+            ConfigError::InvalidReplayStoreCapacity { .. }
+        ));
     }
 }

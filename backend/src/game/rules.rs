@@ -1,7 +1,7 @@
-use serde::{Deserialize, Serialize};
 use crate::game::board::Board;
 use crate::game::pattern::PatternLib;
 use crate::game::stone::Stone;
+use serde::{Deserialize, Serialize};
 
 /// 禁手类型
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,14 +35,7 @@ pub struct RuleEngine;
 
 impl RuleEngine {
     /// 统计从 (r,c) 出发，沿 (dr,dc) 方向连续同色棋子数（不含起点）
-    fn count_direction(
-        board: &Board,
-        r: usize,
-        c: usize,
-        stone: Stone,
-        dr: i32,
-        dc: i32,
-    ) -> usize {
+    fn count_direction(board: &Board, r: usize, c: usize, stone: Stone, dr: i32, dc: i32) -> usize {
         let mut count = 0;
         let mut nr = r as i32 + dr;
         let mut nc = c as i32 + dc;

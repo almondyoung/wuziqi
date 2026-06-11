@@ -1,8 +1,8 @@
 #[cfg(test)]
 mod tests {
     use wuziqi_backend::game::board::Board;
+    use wuziqi_backend::game::rules::{ForbiddenMove, MoveResult, RuleEngine};
     use wuziqi_backend::game::stone::Stone;
-    use wuziqi_backend::game::rules::{RuleEngine, MoveResult, ForbiddenMove};
 
     fn setup_board(stones: &[(usize, usize, Stone)]) -> Board {
         let mut board = Board::new();

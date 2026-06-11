@@ -1,8 +1,8 @@
+use crate::ai::candidates::CandidateGenerator;
 use crate::game::board::Board;
 use crate::game::pattern::PatternLib;
 use crate::game::rules::RuleEngine;
 use crate::game::stone::Stone;
-use crate::ai::candidates::CandidateGenerator;
 
 /// VCF（Victory by Continuous Fours）必胜搜索
 pub struct VCFSearch;

@@ -1,8 +1,8 @@
+use crate::game::board::{Board, BOARD_SIZE};
+use crate::game::rules::{ForbiddenMove, MoveResult, RuleEngine};
+use crate::game::stone::Stone;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use crate::game::board::{Board, BOARD_SIZE};
-use crate::game::rules::{RuleEngine, MoveResult, ForbiddenMove};
-use crate::game::stone::Stone;
 
 /// 游戏阶段
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,5 +1,5 @@
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::game::stone::Stone;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// 棋盘大小
 pub const BOARD_SIZE: usize = 15;
@@ -31,7 +31,10 @@ impl<'de> Deserialize<'de> for Board {
             fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
                 formatter.write_str("a board with 225 cells")
             }
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Board, A::Error> {
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Board, A::Error> {
                 let mut cells = [Stone::Empty; BOARD_SIZE * BOARD_SIZE];
                 for cell in cells.iter_mut() {
                     let val: Stone = seq.next_element()?.unwrap_or(Stone::Empty);
@@ -94,17 +97,20 @@ impl Board {
     /// 序列化为二维数组（用于 API 输出）
     pub fn to_vec(&self) -> Vec<Vec<Stone>> {
         (0..BOARD_SIZE)
-            .map(|r| {
-                (0..BOARD_SIZE)
-                    .map(|c| self.get(r, c))
-                    .collect()
-            })
+            .map(|r| (0..BOARD_SIZE).map(|c| self.get(r, c)).collect())
             .collect()
     }
 
     /// 快速 Zobrist 键更新：只更新变化位置
     /// 返回 (old_key ^ new_key) 的增量
-    pub fn zobrist_update(old_key: u64, r: usize, c: usize, old_stone: Stone, new_stone: Stone, zobrist_table: &[[u64; 3]; BOARD_SIZE * BOARD_SIZE]) -> u64 {
+    pub fn zobrist_update(
+        old_key: u64,
+        r: usize,
+        c: usize,
+        old_stone: Stone,
+        new_stone: Stone,
+        zobrist_table: &[[u64; 3]; BOARD_SIZE * BOARD_SIZE],
+    ) -> u64 {
         let idx = r * BOARD_SIZE + c;
         let old_z = zobrist_table[idx][old_stone as usize];
         let new_z = zobrist_table[idx][new_stone as usize];

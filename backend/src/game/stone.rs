@@ -31,7 +31,10 @@ impl<'de> Deserialize<'de> for Stone {
             0 => Ok(Stone::Empty),
             1 => Ok(Stone::Black),
             2 => Ok(Stone::White),
-            _ => Err(serde::de::Error::custom(format!("invalid stone value: {}", val))),
+            _ => Err(serde::de::Error::custom(format!(
+                "invalid stone value: {}",
+                val
+            ))),
         }
     }
 }

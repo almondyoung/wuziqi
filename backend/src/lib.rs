@@ -1,15 +1,16 @@
-pub mod game;
 pub mod ai;
-pub mod ws;
 pub mod api;
+pub mod app;
 pub mod config;
 pub mod db;
+pub mod game;
 pub mod middleware;
+pub mod ws;
 
-use std::sync::Mutex;
-use tokio::sync::RwLock;
 use crate::api::replay::ReplayStore;
 use crate::ws::room::RoomManager;
+use std::sync::Mutex;
+use tokio::sync::RwLock;
 
 pub struct AppState {
     pub rooms: RwLock<RoomManager>,

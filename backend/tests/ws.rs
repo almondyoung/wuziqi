@@ -4,11 +4,11 @@ use std::sync::Mutex;
 use tokio::sync::{mpsc, RwLock};
 use uuid::Uuid;
 use wuziqi_backend::api::replay::ReplayStore;
+use wuziqi_backend::game::stone::Stone;
 use wuziqi_backend::ws::handler::handle_ws_message;
 use wuziqi_backend::ws::protocol::{ClientMessage, ServerMessage};
 use wuziqi_backend::ws::room::RoomManager;
 use wuziqi_backend::AppState;
-use wuziqi_backend::game::stone::Stone;
 
 fn test_state() -> Arc<AppState> {
     Arc::new(AppState {
@@ -209,10 +209,7 @@ async fn pvp_undo_requires_opponent_acceptance() {
     let request = drain_until(&mut white_rx, |msg| {
         matches!(msg, ServerMessage::UndoRequested { .. })
     });
-    assert!(matches!(
-        request,
-        Some(ServerMessage::UndoRequested { .. })
-    ));
+    assert!(matches!(request, Some(ServerMessage::UndoRequested { .. })));
 
     let response = handle_ws_message(
         ClientMessage::UndoResponse { accepted: true },
@@ -230,7 +227,11 @@ async fn pvp_undo_requires_opponent_acceptance() {
     match applied {
         Some(ServerMessage::UndoApplied { snapshot }) => {
             assert_eq!(snapshot.move_count, 0);
-            assert!(snapshot.board.iter().flatten().all(|stone| *stone == wuziqi_backend::game::stone::Stone::Empty));
+            assert!(snapshot
+                .board
+                .iter()
+                .flatten()
+                .all(|stone| *stone == wuziqi_backend::game::stone::Stone::Empty));
         }
         other => panic!("expected UndoApplied, got {other:?}"),
     }

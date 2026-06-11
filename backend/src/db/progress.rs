@@ -19,8 +19,10 @@ impl ProgressDao {
                 puzzle_results JSONB DEFAULT '{}',
                 attempt_count INTEGER DEFAULT 0,
                 UNIQUE(user_id, chapter_id)
-            )"
-        ).execute(&self.pool).await?;
+            )",
+        )
+        .execute(&self.pool)
+        .await?;
         Ok(())
     }
 }

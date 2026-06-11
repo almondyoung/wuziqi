@@ -89,7 +89,8 @@ impl PatternLib {
             nr += dr;
             nc += dc;
         }
-        let fwd_open = Board::is_in_bounds(nr, nc) && board.get(nr as usize, nc as usize) == Stone::Empty;
+        let fwd_open =
+            Board::is_in_bounds(nr, nc) && board.get(nr as usize, nc as usize) == Stone::Empty;
         // 正方向跳一格
         let fwd_jump = fwd_open
             && Board::is_in_bounds(nr + dr, nc + dc)
@@ -104,7 +105,8 @@ impl PatternLib {
             pr -= dr;
             pc -= dc;
         }
-        let bwd_open = Board::is_in_bounds(pr, pc) && board.get(pr as usize, pc as usize) == Stone::Empty;
+        let bwd_open =
+            Board::is_in_bounds(pr, pc) && board.get(pr as usize, pc as usize) == Stone::Empty;
         // 反方向跳一格
         let bwd_jump = bwd_open
             && Board::is_in_bounds(pr - dr, pc - dc)

@@ -1,14 +1,14 @@
 #[cfg(test)]
 mod tests {
-    use wuziqi_backend::game::board::Board;
-    use wuziqi_backend::game::stone::Stone;
-    use wuziqi_backend::game::rules::RuleEngine;
-    use wuziqi_backend::game::pattern::{PatternLib, Pattern};
     use wuziqi_backend::ai::ai_engine::{AIEngine, Difficulty};
     use wuziqi_backend::ai::candidates::CandidateGenerator;
     use wuziqi_backend::ai::evaluate::Evaluator;
+    use wuziqi_backend::ai::tt::{TTEntry, TTNodeType, TranspositionTable};
     use wuziqi_backend::ai::vcf::VCFSearch;
-    use wuziqi_backend::ai::tt::{TranspositionTable, TTEntry, TTNodeType};
+    use wuziqi_backend::game::board::Board;
+    use wuziqi_backend::game::pattern::{Pattern, PatternLib};
+    use wuziqi_backend::game::rules::RuleEngine;
+    use wuziqi_backend::game::stone::Stone;
 
     fn setup_board(stones: &[(usize, usize, Stone)]) -> Board {
         let mut board = Board::new();
@@ -269,7 +269,11 @@ mod tests {
 
     #[test]
     fn test_evaluate_board() {
-        let board = setup_board(&[(7, 3, Stone::Black), (7, 4, Stone::Black), (7, 5, Stone::Black)]);
+        let board = setup_board(&[
+            (7, 3, Stone::Black),
+            (7, 4, Stone::Black),
+            (7, 5, Stone::Black),
+        ]);
         let score = PatternLib::evaluate_board(&board, Stone::Black);
         assert!(score > 0, "三连棋型应有正分，实际 {}", score);
     }
@@ -320,14 +324,17 @@ mod tests {
         let mut tt = TranspositionTable::new(20);
         let ztable = wuziqi_backend::ai::tt::ZobristTable::new();
         let key = ztable.initial_hash();
-        tt.set(key, TTEntry {
-            hash: key,
-            depth: 1,
-            value: 1000,
-            best_r: None,
-            best_c: None,
-            node_type: TTNodeType::Exact,
-        });
+        tt.set(
+            key,
+            TTEntry {
+                hash: key,
+                depth: 1,
+                value: 1000,
+                best_r: None,
+                best_c: None,
+                node_type: TTNodeType::Exact,
+            },
+        );
         let result = tt.get(key);
         assert!(result.is_some());
         assert_eq!(result.unwrap().value, 1000);
@@ -338,14 +345,17 @@ mod tests {
         let mut tt = TranspositionTable::new(20);
         let ztable = wuziqi_backend::ai::tt::ZobristTable::new();
         let key = ztable.initial_hash();
-        tt.set(key, TTEntry {
-            hash: key,
-            depth: 1,
-            value: 500,
-            best_r: None,
-            best_c: None,
-            node_type: TTNodeType::Exact,
-        });
+        tt.set(
+            key,
+            TTEntry {
+                hash: key,
+                depth: 1,
+                value: 500,
+                best_r: None,
+                best_c: None,
+                node_type: TTNodeType::Exact,
+            },
+        );
         // 不同 key 查询应 miss
         let result = tt.get(key ^ 0xFF);
         assert!(result.is_none(), "不同 hash 应返回 None");
@@ -356,22 +366,28 @@ mod tests {
         let mut tt = TranspositionTable::new(20);
         let ztable = wuziqi_backend::ai::tt::ZobristTable::new();
         let key = ztable.initial_hash();
-        tt.set(key, TTEntry {
-            hash: key,
-            depth: 1,
-            value: 100,
-            best_r: None,
-            best_c: None,
-            node_type: TTNodeType::Exact,
-        });
-        tt.set(key, TTEntry {
-            hash: key,
-            depth: 1,
-            value: 200,
-            best_r: None,
-            best_c: None,
-            node_type: TTNodeType::Exact,
-        });
+        tt.set(
+            key,
+            TTEntry {
+                hash: key,
+                depth: 1,
+                value: 100,
+                best_r: None,
+                best_c: None,
+                node_type: TTNodeType::Exact,
+            },
+        );
+        tt.set(
+            key,
+            TTEntry {
+                hash: key,
+                depth: 1,
+                value: 200,
+                best_r: None,
+                best_c: None,
+                node_type: TTNodeType::Exact,
+            },
+        );
         let result = tt.get(key);
         assert!(result.is_some());
         assert_eq!(result.unwrap().value, 200, "相同 hash 应覆盖");
