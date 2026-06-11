@@ -95,11 +95,11 @@ export interface BoardSnapshot {
   forbiddenMove: ForbiddenType | null;
 }
 
-/// 房间规则
+/// 房间规则（服务端 WebSocket wire shape）
 export interface RoomRules {
-  forbiddenEnabled: boolean;
-  aiEnabled: boolean;
-  difficulty: Difficulty | null;
+  forbidden_enabled: boolean;
+  ai_enabled: boolean;
+  difficulty: 1 | 2 | 3 | null;
 }
 
 /// 章节
