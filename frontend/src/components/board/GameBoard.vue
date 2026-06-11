@@ -23,7 +23,7 @@ const canvasEl = ref<HTMLCanvasElement | null>(null);
 const fallback = ref(false);
 const ws = useWebSocket();
 
-const { init, render, pixelToBoard } = useCanvasRenderer(canvasEl.value, DARK_THEME);
+const { init, render, pixelToBoard } = useCanvasRenderer(canvasEl, DARK_THEME);
 
 onMounted(() => {
   if (!canvasEl.value) return;
@@ -58,6 +58,10 @@ watch(
 
 function handleClick(event: MouseEvent) {
   if (store.phase !== 'playing') return;
+  if (store.roomId && !ws.connected.value) {
+    store.setError('联机连接已断开，请等待重连或重新创建房间。');
+    return;
+  }
   if (!store.isMyTurn && store.roomId) return; // 联机时不是自己的回合不能落子
 
   const pos = pixelToBoard(event.clientX, event.clientY);

@@ -459,7 +459,7 @@ watch(selectedReplay, () => {
     // 渲染延迟，确保 Canvas 挂载完成
     setTimeout(() => {
       if (canvasEl.value) {
-        renderer = useCanvasRenderer(canvasEl.value, REPLAY_THEME);
+        renderer = useCanvasRenderer(canvasEl, REPLAY_THEME);
         renderer.init();
         drawBoard();
       }

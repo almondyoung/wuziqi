@@ -1,4 +1,5 @@
-import { ref } from 'vue';
+import { ref, unref } from 'vue';
+import type { Ref } from 'vue';
 import type { Stone } from '@/types';
 import { BOARD_SIZE } from '@/types';
 
@@ -30,22 +31,25 @@ export const DARK_THEME: RenderOptions = {
 
 /// Canvas 渲染器
 export function useCanvasRenderer(
-  canvasRef: HTMLCanvasElement | null,
+  canvasRef: HTMLCanvasElement | null | Ref<HTMLCanvasElement | null>,
   options: RenderOptions = DARK_THEME,
 ) {
   const ctx = ref<CanvasRenderingContext2D | null>(null);
   const canvasWidth = ref(0);
   const canvasHeight = ref(0);
 
+  const getCanvas = () => unref(canvasRef);
+
   // 初始化
   function init() {
-    if (!canvasRef) return;
-    const c = canvasRef.getContext('2d');
+    const canvas = getCanvas();
+    if (!canvas) return;
+    const c = canvas.getContext('2d');
     if (!c) return;
     ctx.value = c;
     const px = options.padding * 2 + options.cellSize * (BOARD_SIZE - 1);
-    canvasRef.width = px;
-    canvasRef.height = px;
+    canvas.width = px;
+    canvas.height = px;
     canvasWidth.value = px;
     canvasHeight.value = px;
   }
@@ -58,7 +62,7 @@ export function useCanvasRenderer(
     moveHistory?: { r: number; c: number; stone: Stone; moveNo: number }[],
     showStepNumbers: boolean = false,
   ) {
-    if (!ctx.value || !canvasRef) return;
+    if (!ctx.value || !getCanvas()) return;
     const c = ctx.value;
 
     // 背景
@@ -179,8 +183,9 @@ export function useCanvasRenderer(
 
   // 将像素坐标转换为棋盘位置
   function pixelToBoard(px: number, py: number): { r: number; c: number } | null {
-    if (!canvasRef) return null;
-    const rect = canvasRef.getBoundingClientRect();
+    const canvas = getCanvas();
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
     const scaleX = canvasWidth.value / rect.width;
     const scaleY = canvasHeight.value / rect.height;
 

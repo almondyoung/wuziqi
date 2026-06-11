@@ -72,7 +72,7 @@ const t = (key: string) => {
   return map[key] ?? key;
 };
 
-const { init, render, pixelToBoard } = useCanvasRenderer(puzzleCanvas.value, {
+const { init, render, pixelToBoard } = useCanvasRenderer(puzzleCanvas, {
   cellSize: 24,
   padding: 20,
   bgColor: '#1a1a2e',
