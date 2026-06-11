@@ -14,11 +14,18 @@ interface WsMessage {
 const ws = ref<WebSocket | null>(null);
 const connected = ref(false);
 const reconnecting = ref(false);
+const reconnectAttempt = ref(0);
+const reconnectDelayMs = ref(0);
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 let url: string = '';
 let manuallyClosed = false;
 let pendingReplayId: string | null = null;
+let connectionSeq = 0;
+
+const MAX_RECONNECT_ATTEMPTS = 5;
+const RECONNECT_BASE_DELAY_MS = 1_000;
+const RECONNECT_MAX_DELAY_MS = 16_000;
 
 function toStone(value: unknown): Stone {
   if (value === Stone.Black || value === 'black' || value === 'Black') return Stone.Black;
@@ -117,37 +124,47 @@ export function useWebSocket() {
   function connect(serverUrl: string) {
     url = serverUrl;
     manuallyClosed = false;
+    reconnectAttempt.value = 0;
+    reconnectDelayMs.value = 0;
+    clearReconnectTimer();
     if (ws.value?.readyState === WebSocket.OPEN && ws.value.url === serverUrl) {
       return;
     }
-    ws.value?.close();
+    closeCurrentSocket();
     doConnect();
   }
 
   function doConnect() {
+    if (!url || manuallyClosed) return;
+    const socketSeq = ++connectionSeq;
     try {
       const socket = new WebSocket(url);
       socket.onopen = () => {
+        if (socketSeq !== connectionSeq) return;
         connected.value = true;
         reconnecting.value = false;
-        if (reconnectTimer) {
-          clearTimeout(reconnectTimer);
-          reconnectTimer = null;
-        }
+        reconnectAttempt.value = 0;
+        reconnectDelayMs.value = 0;
+        clearReconnectTimer();
+        useGameStore().setError('');
         startHeartbeat();
       };
       socket.onclose = () => {
+        if (socketSeq !== connectionSeq) return;
         connected.value = false;
+        ws.value = null;
         stopHeartbeat();
         handleDisconnectedState();
         if (manuallyClosed) return;
         scheduleReconnect();
       };
       socket.onerror = () => {
+        if (socketSeq !== connectionSeq) return;
         connected.value = false;
         stopHeartbeat();
       };
       socket.onmessage = (event) => {
+        if (socketSeq !== connectionSeq) return;
         handleMessage(event.data);
       };
       ws.value = socket;
@@ -157,12 +174,42 @@ export function useWebSocket() {
   }
 
   function scheduleReconnect() {
-    if (reconnecting.value || manuallyClosed || !url) return;
+    if (reconnectTimer || manuallyClosed || !url) return;
+    if (reconnectAttempt.value >= MAX_RECONNECT_ATTEMPTS) {
+      reconnecting.value = false;
+      reconnectDelayMs.value = 0;
+      useGameStore().setError('连接失败，请检查后端服务后手动刷新页面重试。');
+      return;
+    }
+
+    reconnectAttempt.value++;
+    reconnectDelayMs.value = Math.min(
+      RECONNECT_BASE_DELAY_MS * 2 ** (reconnectAttempt.value - 1),
+      RECONNECT_MAX_DELAY_MS,
+    );
     reconnecting.value = true;
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       doConnect();
-    }, 3000);
+    }, reconnectDelayMs.value);
+  }
+
+  function clearReconnectTimer() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+
+  function closeCurrentSocket() {
+    if (!ws.value) return;
+    const socket = ws.value;
+    socket.onopen = null;
+    socket.onclose = null;
+    socket.onerror = null;
+    socket.onmessage = null;
+    ws.value = null;
+    socket.close();
   }
 
   function startHeartbeat() {
@@ -346,12 +393,13 @@ export function useWebSocket() {
 
   function disconnect() {
     manuallyClosed = true;
-    if (reconnectTimer) clearTimeout(reconnectTimer);
-    reconnectTimer = null;
+    connectionSeq++;
+    clearReconnectTimer();
     reconnecting.value = false;
+    reconnectAttempt.value = 0;
+    reconnectDelayMs.value = 0;
     stopHeartbeat();
-    ws.value?.close();
-    ws.value = null;
+    closeCurrentSocket();
     connected.value = false;
   }
 
@@ -366,7 +414,7 @@ export function useWebSocket() {
   }
 
   return {
-    connected, reconnecting,
+    connected, reconnecting, reconnectAttempt, reconnectDelayMs,
     connect, disconnect,
     joinRoom, createRoom,
     placeStone, undo, surrender, requestHint, chat, getReplay,

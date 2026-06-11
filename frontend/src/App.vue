@@ -59,8 +59,8 @@
     <!-- 底部状态栏 -->
     <footer class="app-footer">
       <div class="footer-left">
-        <span class="status-indicator" :class="wsConnected ? 'online' : 'offline'" />
-        <span>{{ wsConnected ? '已连接' : '未连接' }}</span>
+        <span class="status-indicator" :class="wsStatusClass" />
+        <span>{{ wsStatusText }}</span>
       </div>
       <div class="footer-right">
         <span v-if="gameStore.error" class="error-msg">{{ gameStore.error }}</span>
@@ -70,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onBeforeUnmount, onMounted } from 'vue';
 import { useGameStore } from '@/stores/game';
 import { useLearningStore } from '@/stores/learning';
 import { useWebSocket } from '@/services/websocket';
@@ -84,7 +84,18 @@ const store = useLearningStore();
 const activeTab = ref<'game' | 'learn' | 'replay'>('game');
 
 const ws = useWebSocket();
-const wsConnected = computed(() => ws.connected.value);
+const wsStatusClass = computed(() => {
+  if (ws.connected.value) return 'online';
+  if (ws.reconnecting.value) return 'reconnecting';
+  return 'offline';
+});
+const wsStatusText = computed(() => {
+  if (ws.connected.value) return '已连接';
+  if (ws.reconnecting.value) {
+    return `重连中 (${ws.reconnectAttempt.value}/5)`;
+  }
+  return '未连接';
+});
 
 const t = (key: string) => {
   const map: Record<string, string> = {
@@ -100,6 +111,10 @@ function toggleLang() {
 onMounted(() => {
   store.loadProgress();
   ws.connect(resolveWsUrl());
+});
+
+onBeforeUnmount(() => {
+  ws.disconnect();
 });
 
 function resolveWsUrl(): string {
@@ -265,6 +280,10 @@ body {
   border-radius: 50%;
 }
 .status-indicator.online { background: #51cf66; }
+.status-indicator.reconnecting {
+  background: var(--accent-warm);
+  box-shadow: 0 0 8px rgba(255, 217, 61, 0.55);
+}
 .status-indicator.offline { background: var(--danger); }
 
 .error-msg { color: var(--danger); }
