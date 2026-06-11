@@ -136,12 +136,13 @@ npm run verify
 该命令会依次运行：
 
 1. 旧版核心逻辑测试：`vitest --run wuziqi.test.js`
-2. 后端测试：`cargo test --offline`
-3. 后端 Clippy：`cargo clippy --offline --all-targets -- -D warnings`
-4. 前端 ESLint：`npm --prefix frontend run lint`
-5. 前端类型检查：`npm --prefix frontend run typecheck`
-6. 前端生产构建：`npm --prefix frontend run build`
-7. 后端 release 构建：`cargo build --release --offline`
+2. 前端组合式函数测试：`vitest --run --config frontend/vitest.config.ts`
+3. 后端测试：`cargo test --offline`
+4. 后端 Clippy：`cargo clippy --offline --all-targets -- -D warnings`
+5. 前端 ESLint：`npm --prefix frontend run lint`
+6. 前端类型检查：`npm --prefix frontend run typecheck`
+7. 前端生产构建：`npm --prefix frontend run build`
+8. 后端 release 构建：`cargo build --release --offline`
 
 ---
 
